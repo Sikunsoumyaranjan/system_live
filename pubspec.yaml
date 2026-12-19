@@ -1,0 +1,63 @@
+name: system_live
+description: "A new Flutter project."
+
+publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  cupertino_icons: ^1.0.8
+  get: ^4.7.3
+  google_fonts: ^9.0.0
+  flutter_svg: ^2.6.0
+  cached_network_image: ^4.1.1
+  lucide_icons: ^0.257.0
+  flutter_native_splash: ^2.4.8
+  http: ^1.7.0
+  flutter_secure_storage: ^11.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_native_splash: ^2.4.8
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/creators/
+    - assets/images/creators/
+    - assets/images/login/
+    - assets/images/otp/
+    - assets/images/home/
+    - assets/images/onboarding/
+
+    # Onboarding illustrations
+    - assets/images/onboarding/onboarding_live.png
+    - assets/images/onboarding/onboarding_connect.png
+    - assets/images/onboarding/onboarding_rewards.png
+
+flutter_native_splash:
+  color: "#0A0A1A"
+  image: assets/images/system_live_native.png
+
+  android: true
+  ios: true
+  web: false
+
+  fullscreen: false
+
+  android_gravity: center
+  ios_content_mode: center
+
+  android_12:
+    color: "#0A0A1A"
+    image: assets/images/system_live_native.png
+    icon_background_color: "0A0A1A"
