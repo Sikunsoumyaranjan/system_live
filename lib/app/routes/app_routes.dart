@@ -4,21 +4,21 @@ import 'package:system_live/modules/auth/controller/otp_controller.dart';
 import 'package:system_live/modules/auth/views/login_screen.dart';
 import 'package:system_live/modules/auth/views/otp_screen.dart';
 
-import '../../modules/splash/splash_screen.dart';
 import '../../modules/onboarding/onboarding_screen.dart';
 import '../../modules/home/home_screen.dart';
+import '../../modules/splash/splash_screen.dart';
 
 class AppRoutes {
   AppRoutes._();
 
-  //static const splash = '/';
+  static const splash = '/splash';
   static const onboarding = '/onboarding';
   static const login = '/login';
   static const otp = '/otp';
   static const home = '/home';
 
   static final pages = [
-    //GetPage(name: splash, page: () => const SplashScreen()),
+    GetPage(name: splash, page: () => const SplashScreen()),
     GetPage(name: onboarding, page: () => const OnboardingScreen()),
     GetPage(
       name: login,

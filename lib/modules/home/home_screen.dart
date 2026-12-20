@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:system_live/app/routes/app_routes.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -1087,16 +1089,21 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           _navItem(Icons.chat_bubble_outline, 'Messages', 3),
-          _navItem(Icons.person_outline, 'Profile', 4),
+          _navItem(
+            Icons.person_outline,
+            'Profile',
+            4,
+            onTap: () => Get.toNamed(AppRoutes.login),
+          ),
         ],
       ),
     );
   }
 
-  Widget _navItem(IconData icon, String label, int index) {
+  Widget _navItem(IconData icon, String label, int index, {VoidCallback? onTap}) {
     return Expanded(
       child: GestureDetector(
-        onTap: () => setState(() => selectedTab = index),
+        onTap: onTap ?? () => setState(() => selectedTab = index),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

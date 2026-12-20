@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
 import 'routes/app_routes.dart';
 import 'theme/app_theme.dart';
 
@@ -12,7 +13,7 @@ class SystemLiveApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'SYSTEM LIVE',
       theme: AppTheme.darkTheme,
-      initialRoute: AppRoutes.onboarding,
+      initialRoute: AppRoutes.splash,
       getPages: AppRoutes.pages,
     );
   }
