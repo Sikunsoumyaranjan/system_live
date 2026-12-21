@@ -14,6 +14,8 @@ const PORT = process.env.PORT || 5000;
 // Authentication routes
 app.use('/api/auth', require('./routes/auth_routes'));
 
+app.use('/api/home', require('./routes/home_routes'));
+
 // Root API
 app.get('/', (req, res) => {
   res.json({

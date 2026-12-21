@@ -1,7 +1,13 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+<<<<<<< Updated upstream
 import 'package:get/get.dart';
 import 'package:system_live/app/routes/app_routes.dart';
+=======
+import 'package:system_live/utils/responsive.dart';
+import 'package:system_live/services/api_services.dart';
+>>>>>>> Stashed changes
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -11,22 +17,35 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const Color bg = Color(0xFF080512);
-  static const Color panel = Color(0xFF171027);
-  static const Color pink = Color(0xFFFF16C8);
-  static const Color purple = Color(0xFF9B22FF);
-  static const Color blue = Color(0xFF00C8FF);
-  static const Color muted = Color(0xFFB8AEC8);
-  static const Color liveRed = Color(0xFFFF0000);
+  static const Color bg = Color(0xFF070619);
+  static const Color card = Color(0xFF17132F);
+  static const Color purple = Color(0xFF9B25FF);
+  static const Color pink = Color(0xFFFF27C8);
+  static const Color blue = Color(0xFF00CFFF);
+  static const Color red = Color(0xFFFF1744);
+  static const Color muted = Color(0xFFB9B4D0);
 
   int selectedTab = 0;
+  int selectedCategory = 0;
+  int selectedFilter = 0;
   int currentBanner = 0;
 
-  final PageController bannerController = PageController();
-  final TextEditingController searchController = TextEditingController();
+  bool isLoading = true;
+  String? errorMessage;
+
+  late final PageController bannerController;
   Timer? bannerTimer;
 
-  final List<String> banners = [
+  // DATABASE DATA
+
+  List<Map<String, dynamic>> banners = [];
+  List<Map<String, dynamic>> categories = [];
+  List<Map<String, dynamic>> creators = [];
+  List<Map<String, dynamic>> liveRooms = [];
+
+  // LOCAL BANNER FALLBACK
+
+  final List<String> fallbackBanners = [
     'assets/creators/banner_01.png',
     'assets/creators/banner_02.png',
     'assets/creators/banner_03.png',
@@ -35,75 +54,99 @@ class _HomeScreenState extends State<HomeScreen> {
     'assets/creators/banner_06.png',
   ];
 
-  final List<Map<String, dynamic>> categories = [
-    {'name': 'Comedy', 'icon': Icons.theater_comedy, 'color': Color(0xFFFF00D4)},
-    {'name': 'Dance', 'icon': Icons.accessibility_new, 'color': Color(0xFFFF7538)},
-    {'name': 'Music', 'icon': Icons.music_note, 'color': Color(0xFF00D9FF)},
-    {'name': 'Chat', 'icon': Icons.chat, 'color': Color(0xFFFF00D4)},
-    {'name': 'Friendship', 'icon': Icons.groups, 'color': Color(0xFFFF873C)},
-    {'name': 'Quiz', 'icon': Icons.help, 'color': Color(0xFF9B35FF)},
-    {'name': 'Tambola', 'icon': Icons.grid_view, 'color': Color(0xFFFF7838)},
-    {'name': 'Antakshari', 'icon': Icons.text_fields, 'color': Color(0xFF9B35FF)},
-    {'name': 'More', 'icon': Icons.apps, 'color': Color(0xFFB34DFF)},
+  final List<String> filters = [
+    'For You',
+    'Live',
+    'Following',
+    'Trending',
+    'New',
+    'Events',
   ];
 
-  // Sample live creators
-  final List<Map<String, String>> liveHosts = [
-    {
-      'name': 'Pooja Live',
-      'views': '2.4K',
-      'image': 'assets/creators/host_pooja.jpg',
-    },
-    {
-      'name': 'Riya_Official',
-      'views': '1.8K',
-      'image': 'assets/creators/host_riya.jpg',
-    },
-    {
-      'name': 'Aisha Live',
-      'views': '3.2K',
-      'image': 'assets/creators/host_aisha.jpg',
-    },
-    {
-      'name': 'Neha_Singh',
-      'views': '1.1K',
-      'image': 'assets/creators/host_neha.jpg',
-    },
+  final List<Map<String, dynamic>> fallbackCategories = [
+    {'name': 'All', 'icon': 'apps'},
+    {'name': 'Music', 'icon': 'music'},
+    {'name': 'Dance', 'icon': 'dance'},
+    {'name': 'Chat', 'icon': 'chat'},
+    {'name': 'Gaming', 'icon': 'gamepad'},
+    {'name': 'Party', 'icon': 'party'},
+    {'name': 'Singing', 'icon': 'mic'},
+    {'name': 'Beauty', 'icon': 'sparkles'},
+    {'name': 'Comedy', 'icon': 'laugh'},
+    {'name': 'Sports', 'icon': 'trophy'},
   ];
 
-  // Add more creators to these lists to populate the See All pages.
-  final List<Map<String, String>> popularHosts = [
-    {'name': 'Simran', 'image': 'assets/creators/host_pooja.jpg'},
-    {'name': 'Kavya', 'image': 'assets/creators/host_riya.jpg'},
-    {'name': 'Meera', 'image': 'assets/creators/host_aisha.jpg'},
-    {'name': 'Anjali', 'image': 'assets/creators/host_neha.jpg'},
+  final List<Color> categoryColors = [
+    const Color(0xFFFF27C8),
+    const Color(0xFF9B25FF),
+    const Color(0xFF00CFFF),
+    const Color(0xFFFF9D32),
+    const Color(0xFF36E0A1),
+    const Color(0xFFFF4D78),
+    const Color(0xFFFFD34E),
+    const Color(0xFF5C8DFF),
+    const Color(0xFFFF6B9D),
+    const Color(0xFF26D9C1),
+  ];
+
+  final List<Map<String, dynamic>> fallbackCreators = [
     {'name': 'Pooja', 'image': 'assets/creators/host_pooja.jpg'},
     {'name': 'Riya', 'image': 'assets/creators/host_riya.jpg'},
     {'name': 'Aisha', 'image': 'assets/creators/host_aisha.jpg'},
     {'name': 'Neha', 'image': 'assets/creators/host_neha.jpg'},
   ];
 
-  final List<Map<String, String>> followedHosts = [
-    {'name': 'Priya', 'image': 'assets/creators/host_riya.jpg'},
-    {'name': 'Ritu', 'image': 'assets/creators/host_aisha.jpg'},
-    {'name': 'Nikita', 'image': 'assets/creators/host_pooja.jpg'},
-    {'name': 'Sonal', 'image': 'assets/creators/host_neha.jpg'},
-    {'name': 'Kavya', 'image': 'assets/creators/host_riya.jpg'},
-    {'name': 'Meera', 'image': 'assets/creators/host_aisha.jpg'},
-    {'name': 'Simran', 'image': 'assets/creators/host_pooja.jpg'},
-    {'name': 'Anjali', 'image': 'assets/creators/host_neha.jpg'},
+  final List<Map<String, dynamic>> fallbackRooms = [
+    {
+      'name': 'Pooja Sharma',
+      'title': 'Bollywood music night',
+      'image': 'assets/creators/host_pooja.jpg',
+      'viewers': '2.4K',
+      'category': 'Music',
+    },
+    {
+      'name': 'Riya Singh',
+      'title': 'Let us talk ❤️',
+      'image': 'assets/creators/host_riya.jpg',
+      'viewers': '1.8K',
+      'category': 'Chat',
+    },
+    {
+      'name': 'Aisha Khan',
+      'title': 'Dance with me',
+      'image': 'assets/creators/host_aisha.jpg',
+      'viewers': '3.2K',
+      'category': 'Dance',
+    },
+    {
+      'name': 'Neha Das',
+      'title': 'Gaming and fun',
+      'image': 'assets/creators/host_neha.jpg',
+      'viewers': '950',
+      'category': 'Gaming',
+    },
   ];
 
   @override
   void initState() {
     super.initState();
 
+    bannerController = PageController();
+
+    loadHomeData();
+
     bannerTimer = Timer.periodic(
       const Duration(seconds: 4),
           (_) {
         if (!mounted || !bannerController.hasClients) return;
 
-        final next = (currentBanner + 1) % banners.length;
+        final count = banners.isNotEmpty
+            ? banners.length
+            : fallbackBanners.length;
+
+        if (count == 0) return;
+
+        final next = (currentBanner + 1) % count;
 
         bannerController.animateToPage(
           next,
@@ -118,314 +161,475 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     bannerTimer?.cancel();
     bannerController.dispose();
-    searchController.dispose();
     super.dispose();
   }
 
+  // ==========================================
+  // LOAD HOME DATA FROM NODE.JS BACKEND
+  // ==========================================
+
+  Future<void> loadHomeData() async {
+    if (mounted) {
+      setState(() {
+        isLoading = true;
+        errorMessage = null;
+      });
+    }
+
+    try {
+      final response = await ApiService.getHome();
+
+      final data = response['data'];
+
+      if (data is! Map) {
+        throw Exception('Invalid home data received');
+      }
+
+      final newBanners = _toMapList(data['banners']);
+      final newCategories = _toMapList(data['categories']);
+      final newCreators = _toMapList(data['trendingCreators']);
+      final newRooms = _toMapList(data['liveRooms']);
+
+      if (!mounted) return;
+
+      setState(() {
+        banners = newBanners;
+        categories = newCategories.isNotEmpty
+            ? newCategories
+            : fallbackCategories;
+
+        creators = newCreators;
+        liveRooms = newRooms;
+
+        isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+        errorMessage = error.toString();
+      });
+    }
+  }
+
+  List<Map<String, dynamic>> _toMapList(dynamic value) {
+    if (value is! List) return [];
+
+    return value
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
+
+  // ==========================================
+  // HELPERS
+  // ==========================================
+
+  String _text(dynamic value, [String fallback = '']) {
+    if (value == null) return fallback;
+
+    final result = value.toString().trim();
+
+    return result.isEmpty ? fallback : result;
+  }
+
+  String _formatViewers(dynamic value) {
+    final number = int.tryParse(value?.toString() ?? '') ?? 0;
+
+    if (number >= 1000000) {
+      return '${(number / 1000000).toStringAsFixed(1)}M';
+    }
+
+    if (number >= 1000) {
+      return '${(number / 1000).toStringAsFixed(1)}K';
+    }
+
+    return number.toString();
+  }
+
+  IconData _categoryIcon(String value) {
+    switch (value.toLowerCase()) {
+      case 'music':
+        return Icons.music_note_rounded;
+      case 'dance':
+        return Icons.sensors_rounded;
+      case 'chat':
+        return Icons.chat_bubble_rounded;
+      case 'gamepad':
+      case 'gaming':
+        return Icons.sports_esports_rounded;
+      case 'party':
+        return Icons.celebration_rounded;
+      case 'mic':
+      case 'singing':
+        return Icons.mic_rounded;
+      case 'sparkles':
+      case 'beauty':
+        return Icons.face_retouching_natural;
+      case 'laugh':
+      case 'comedy':
+        return Icons.mood_rounded;
+      case 'trophy':
+      case 'sports':
+        return Icons.sports_soccer_rounded;
+      default:
+        return Icons.grid_view_rounded;
+    }
+  }
+
+  Widget _networkOrAssetImage(
+      String source, {
+        BoxFit fit = BoxFit.cover,
+        Widget? fallback,
+      }) {
+    if (source.startsWith('http://') ||
+        source.startsWith('https://')) {
+      return Image.network(
+        source,
+        fit: fit,
+        errorBuilder: (_, __, ___) {
+          return fallback ??
+              Container(
+                color: card,
+                child: const Icon(
+                  Icons.person,
+                  color: Colors.white,
+                ),
+              );
+        },
+      );
+    }
+
+    if (source.startsWith('assets/')) {
+      return Image.asset(
+        source,
+        fit: fit,
+        errorBuilder: (_, __, ___) {
+          return fallback ??
+              Container(
+                color: card,
+                child: const Icon(
+                  Icons.person,
+                  color: Colors.white,
+                ),
+              );
+        },
+      );
+    }
+
+    return fallback ??
+        Container(
+          color: card,
+          child: const Icon(
+            Icons.person,
+            color: Colors.white,
+          ),
+        );
+  }
+
+  // ==========================================
+  // MAIN SCREEN
+  // ==========================================
+
   @override
   Widget build(BuildContext context) {
+    final s = Responsive.scale(context);
+
     return Scaffold(
       backgroundColor: bg,
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
-            // Fixed header
-            _topBar(),
-
-            // Fixed promotional banner
-            _bannerSlider(),
-
-            // Only this section scrolls
+            _topHeader(context),
+            _searchBar(context),
+            _filterTabs(context),
+            _heroBanner(context),
             Expanded(
-              child: ListView(
-                padding: EdgeInsets.zero,
-                children: [
-                  _categoryStrip(),
-                  _sectionHeader('🔥 Live Now'),
-                  _liveGrid(),
-                  _featureCards(),
-                  _hostPanels(),
-                  _videoRooms(),
-                  _audioRooms(),
-                  const SizedBox(height: 20),
-                ],
+              child: RefreshIndicator(
+                color: pink,
+                backgroundColor: card,
+                onRefresh: loadHomeData,
+                child: ListView(
+                  padding: EdgeInsets.only(bottom: 18 * s),
+                  children: [
+                    if (isLoading)
+                      const LinearProgressIndicator(
+                        color: pink,
+                        backgroundColor: card,
+                        minHeight: 2,
+                      ),
+
+                    if (errorMessage != null)
+                      _errorWidget(context),
+
+                    _trendingCreators(context),
+                    _categoriesSection(context),
+                    _liveRooms(context),
+                  ],
+                ),
               ),
             ),
           ],
         ),
       ),
-      bottomNavigationBar: _bottomNavigation(),
+      bottomNavigationBar: _bottomNavigation(context),
     );
   }
 
-  // TOP HEADER
+  // ==========================================
+  // HEADER
+  // ==========================================
 
-  Widget _topBar() {
-    return Container(
-      height: 66,
-      padding: const EdgeInsets.symmetric(horizontal: 13),
-      decoration: const BoxDecoration(
-        color: Color(0xFF0B0718),
-        border: Border(
-          bottom: BorderSide(color: Color(0xFF38204B)),
-        ),
+  Widget _topHeader(BuildContext context) {
+    final s = Responsive.scale(context);
+
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: 16 * s,
+        vertical: 10 * s,
       ),
       child: Row(
         children: [
-          const Text(
-            'SYSTEM',
+          Image.asset(
+            'assets/creators/system_live_logo.png',
+            width: 49 * s,
+            height: 49 * s,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => Icon(
+              Icons.play_circle_fill_rounded,
+              color: pink,
+              size: 43 * s,
+            ),
+          ),
+          SizedBox(width: 8 * s),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: RichText(
+                    text: TextSpan(
+                      children: [
+                        TextSpan(
+                          text: 'SYSTEM ',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 19 * s,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1 * s,
+                          ),
+                        ),
+                        TextSpan(
+                          text: 'LIVE',
+                          style: TextStyle(
+                            color: pink,
+                            fontSize: 19 * s,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1 * s,
+                            shadows: [
+                              Shadow(
+                                color: pink.withOpacity(.85),
+                                blurRadius: 12 * s,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                SizedBox(height: 3 * s),
+                Text(
+                  'YOUR STAGE. YOUR WORLD.',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: muted,
+                    fontSize: 8 * s,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.2 * s,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(width: 7 * s),
+          _walletButton(context),
+          SizedBox(width: 8 * s),
+          _iconButton(context, Icons.notifications_none_rounded),
+        ],
+      ),
+    );
+  }
+
+  Widget _walletButton(BuildContext context) {
+    final s = Responsive.scale(context);
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: 9 * s,
+        vertical: 9 * s,
+      ),
+      decoration: BoxDecoration(
+        color: card,
+        borderRadius: BorderRadius.circular(25 * s),
+        border: Border.all(color: purple.withOpacity(.8)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.diamond_rounded,
+            color: const Color(0xFFFFD34E),
+            size: 17 * s,
+          ),
+          SizedBox(width: 5 * s),
+          Text(
+            '2,450',
             style: TextStyle(
               color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-              fontStyle: FontStyle.italic,
-              letterSpacing: -1,
+              fontWeight: FontWeight.bold,
+              fontSize: 11 * s,
             ),
           ),
-          const Text(
-            ' LIVE',
-            style: TextStyle(
-              color: pink,
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-              fontStyle: FontStyle.italic,
-              letterSpacing: -1,
-            ),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Container(
-              height: 42,
-              decoration: BoxDecoration(
-                color: panel,
-                borderRadius: BorderRadius.circular(28),
-                border: Border.all(color: purple),
-              ),
-              child: Row(
-                children: [
-                  const SizedBox(width: 10),
-                  const Icon(Icons.search, color: Colors.white, size: 21),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: TextField(
-                      controller: searchController,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                      ),
-                      cursorColor: pink,
-                      decoration: const InputDecoration(
-                        hintText: 'Search users, hosts, rooms...',
-                        hintStyle: TextStyle(
-                          color: muted,
-                          fontSize: 11,
-                        ),
-                        border: InputBorder.none,
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              const Icon(
-                Icons.notifications_none,
-                color: Colors.white,
-                size: 28,
-              ),
-              Positioned(
-                right: -5,
-                top: -5,
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFF315D),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Text(
-                    '12',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(width: 10),
-          Container(
-            width: 39,
-            height: 39,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: pink, width: 1.5),
-            ),
-            child: ClipOval(
-              child: Image.asset(
-                'assets/creators/host_pooja.jpg',
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(
-                  Icons.person,
-                  color: Colors.white,
-                ),
-              ),
-            ),
+          SizedBox(width: 5 * s),
+          Icon(
+            Icons.add_circle,
+            color: pink,
+            size: 18 * s,
           ),
         ],
       ),
     );
   }
 
-  // FIXED BANNER SLIDER
+  Widget _iconButton(BuildContext context, IconData icon) {
+    final s = Responsive.scale(context);
 
-  Widget _bannerSlider() {
     return Container(
-      margin: const EdgeInsets.fromLTRB(15, 12, 15, 10),
+      width: 38 * s,
+      height: 38 * s,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: pink, width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: purple.withOpacity(0.35),
-            blurRadius: 15,
-          ),
-        ],
+        color: card,
+        borderRadius: BorderRadius.circular(13 * s),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(23),
-        child: AspectRatio(
-          aspectRatio: 16 / 9,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              PageView.builder(
-                controller: bannerController,
-                itemCount: banners.length,
-                onPageChanged: (index) {
-                  setState(() => currentBanner = index);
-                },
-                itemBuilder: (context, index) {
-                  return Image.asset(
-                    banners[index],
-                    fit: BoxFit.contain,
-                    width: double.infinity,
-                    height: double.infinity,
-                    errorBuilder: (_, __, ___) => Container(
-                      color: const Color(0xFF26004E),
-                      alignment: Alignment.center,
-                      child: const Text(
-                        'Banner image not found',
-                        style: TextStyle(color: Colors.white),
-                      ),
-                    ),
-                  );
-                },
-              ),
-              Positioned(
-                bottom: 8,
-                left: 0,
-                right: 0,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(
-                    banners.length,
-                        (index) {
-                      final active = currentBanner == index;
+      child: Icon(
+        icon,
+        color: Colors.white,
+        size: 21 * s,
+      ),
+    );
+  }
 
-                      return GestureDetector(
-                        onTap: () {
-                          bannerController.animateToPage(
-                            index,
-                            duration: const Duration(milliseconds: 500),
-                            curve: Curves.easeInOut,
-                          );
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 250),
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          width: active ? 18 : 8,
-                          height: 7,
-                          decoration: BoxDecoration(
-                            color: active ? Colors.white : Colors.white54,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                      );
-                    },
+  // ==========================================
+  // SEARCH
+  // ==========================================
+
+  Widget _searchBar(BuildContext context) {
+    final s = Responsive.scale(context);
+
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: 16 * s,
+        vertical: 7 * s,
+      ),
+      child: Container(
+        height: 46 * s,
+        padding: EdgeInsets.symmetric(horizontal: 13 * s),
+        decoration: BoxDecoration(
+          color: card,
+          borderRadius: BorderRadius.circular(15 * s),
+          border: Border.all(color: purple.withOpacity(.35)),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.search,
+              color: muted,
+              size: 22 * s,
+            ),
+            SizedBox(width: 10 * s),
+            Expanded(
+              child: TextField(
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 13 * s,
+                ),
+                decoration: InputDecoration(
+                  border: InputBorder.none,
+                  hintText: 'Search creators, live rooms...',
+                  hintStyle: TextStyle(
+                    color: muted,
+                    fontSize: 12 * s,
                   ),
+                  isDense: true,
                 ),
               ),
-            ],
-          ),
+            ),
+            Icon(
+              Icons.tune_rounded,
+              color: pink,
+              size: 22 * s,
+            ),
+          ],
         ),
       ),
     );
   }
 
-  // CATEGORY STRIP
+  // ==========================================
+  // FILTER TABS
+  // ==========================================
 
-  Widget _categoryStrip() {
+  Widget _filterTabs(BuildContext context) {
+    final s = Responsive.scale(context);
+
     return SizedBox(
-      height: 112,
+      height: 47 * s,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        itemCount: categories.length,
+        padding: EdgeInsets.symmetric(horizontal: 12 * s),
+        itemCount: filters.length,
         itemBuilder: (context, index) {
-          final category = categories[index];
+          final selected = selectedFilter == index;
 
-          return SizedBox(
-            width: 76,
-            child: Column(
-              children: [
-                Container(
-                  width: 66,
-                  height: 66,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: [
-                        category['color'].withOpacity(0.95),
-                        category['color'].withOpacity(0.35),
-                        const Color(0xFF160D2C),
-                      ],
-                    ),
-                    border: Border.all(
-                      color: category['color'],
-                      width: 1.5,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: category['color'].withOpacity(0.4),
-                        blurRadius: 13,
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    category['icon'],
+          return GestureDetector(
+            onTap: () {
+              setState(() => selectedFilter = index);
+            },
+            child: Container(
+              margin: EdgeInsets.symmetric(
+                horizontal: 4 * s,
+                vertical: 5 * s,
+              ),
+              padding: EdgeInsets.symmetric(
+                horizontal: 16 * s,
+                vertical: 7 * s,
+              ),
+              decoration: BoxDecoration(
+                gradient: selected
+                    ? const LinearGradient(
+                  colors: [purple, pink],
+                )
+                    : null,
+                color: selected ? null : card,
+                borderRadius: BorderRadius.circular(22 * s),
+              ),
+              child: Center(
+                child: Text(
+                  filters[index],
+                  style: TextStyle(
                     color: Colors.white,
-                    size: 31,
+                    fontSize: 12 * s,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 7),
-                Text(
-                  category['name'],
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
+              ),
             ),
           );
         },
@@ -433,251 +637,145 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // SECTION HEADER
+  // ==========================================
+  // AUTOMATIC BANNERS
+  // ==========================================
 
-  Widget _sectionHeader(String title) {
+  Widget _heroBanner(BuildContext context) {
+    final s = Responsive.scale(context);
+
+    final count = banners.isNotEmpty
+        ? banners.length
+        : fallbackBanners.length;
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(17, 7, 17, 10),
+      padding: EdgeInsets.symmetric(
+        horizontal: 14 * s,
+        vertical: 8 * s,
+      ),
+      child: Column(
+        children: [
+          AspectRatio(
+            aspectRatio: 16 / 9,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(17 * s),
+              child: PageView.builder(
+                controller: bannerController,
+                itemCount: count,
+                onPageChanged: (index) {
+                  setState(() => currentBanner = index);
+                },
+                itemBuilder: (context, index) {
+                  final source = banners.isNotEmpty
+                      ? _text(banners[index]['image_url'])
+                      : fallbackBanners[index];
+
+                  return _networkOrAssetImage(
+                    source,
+                    fit: BoxFit.cover,
+                    fallback: Container(
+                      color: card,
+                      child: const Center(
+                        child: Icon(
+                          Icons.image_not_supported_outlined,
+                          color: muted,
+                          size: 35,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          SizedBox(height: 9 * s),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(count, (index) {
+              final active = currentBanner == index;
+
+              return GestureDetector(
+                onTap: () {
+                  bannerController.animateToPage(
+                    index,
+                    duration: const Duration(milliseconds: 500),
+                    curve: Curves.easeInOut,
+                  );
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  margin: EdgeInsets.symmetric(horizontal: 3 * s),
+                  width: active ? 19 * s : 6 * s,
+                  height: 6 * s,
+                  decoration: BoxDecoration(
+                    color: active
+                        ? pink
+                        : muted.withOpacity(.4),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ==========================================
+  // SECTION HEADER
+  // ==========================================
+
+  Widget _sectionHeader(
+      BuildContext context,
+      String title,
+      String action,
+      ) {
+    final s = Responsive.scale(context);
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16 * s,
+        14 * s,
+        16 * s,
+        11 * s,
+      ),
       child: Row(
         children: [
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 color: Colors.white,
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
+                fontSize: 16 * s,
+                fontWeight: FontWeight.bold,
               ),
             ),
           ),
-          const Text(
-            'See All  →',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // LIVE NOW GRID
-
-  Widget _liveGrid() {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 15),
-      itemCount: liveHosts.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
-        childAspectRatio: 0.88,
-      ),
-      itemBuilder: (context, index) {
-        final host = liveHosts[index];
-
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(17),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Image.asset(
-                host['image']!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  color: panel,
-                  child: const Icon(
-                    Icons.person,
-                    color: muted,
-                    size: 55,
+          GestureDetector(
+            onTap: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('$title - See All demo'),
+                ),
+              );
+            },
+            child: Row(
+              children: [
+                Text(
+                  action,
+                  style: TextStyle(
+                    color: pink,
+                    fontSize: 12 * s,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Color(0xCC080512),
-                    ],
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 8,
-                top: 8,
-                child: _pill('● LIVE', liveRed),
-              ),
-              Positioned(
-                right: 8,
-                top: 8,
-                child: _pill('◉ ${host['views']}', Colors.black87),
-              ),
-              Positioned(
-                left: 10,
-                bottom: 10,
-                child: Text(
-                  host['name']!,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              const Positioned(
-                right: 10,
-                bottom: 9,
-                child: Icon(
-                  Icons.verified,
+                Icon(
+                  Icons.chevron_right,
                   color: pink,
-                  size: 18,
+                  size: 19 * s,
                 ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _pill(String text, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 10,
-          fontWeight: FontWeight.w900,
-        ),
-      ),
-    );
-  }
-
-  // FEATURE CARDS
-
-  Widget _featureCards() {
-    final tiles = [
-      {
-        'title': 'Recommended\nLive Rooms',
-        'icon': Icons.live_tv_outlined,
-        'colors': [Color(0xFF08B9F5), Color(0xFF3150D9)],
-      },
-      {
-        'title': 'Trending\nAudio Rooms',
-        'icon': Icons.graphic_eq,
-        'colors': [Color(0xFFAA16F5), Color(0xFFE900B9)],
-      },
-      {
-        'title': 'Active\nPK Battles',
-        'icon': Icons.shield_outlined,
-        'colors': [Color(0xFFFF426F), Color(0xFFAD145E)],
-      },
-      {
-        'title': 'Social\nGame Rooms',
-        'icon': Icons.sports_esports_outlined,
-        'colors': [Color(0xFF00C8E8), Color(0xFF0875CE)],
-      },
-    ];
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(13, 10, 13, 13),
-      child: Row(
-        children: List.generate(tiles.length, (index) {
-          final tile = tiles[index];
-          final colors = tile['colors'] as List<Color>;
-
-          return Expanded(
-            child: Container(
-              height: 112,
-              margin: EdgeInsets.only(right: index == 3 ? 0 : 7),
-              padding: const EdgeInsets.fromLTRB(8, 10, 6, 7),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: colors,
-                ),
-                border: Border.all(
-                  color: Colors.white.withOpacity(0.3),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: colors.first.withOpacity(0.25),
-                    blurRadius: 10,
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    tile['icon'] as IconData,
-                    color: Colors.white,
-                    size: 27,
-                  ),
-                  const Spacer(),
-                  Text(
-                    tile['title'] as String,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10.5,
-                      height: 1.15,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const Spacer(),
-                  const Align(
-                    alignment: Alignment.bottomRight,
-                    child: Icon(
-                      Icons.chevron_right,
-                      color: Colors.white,
-                      size: 19,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }),
-      ),
-    );
-  }
-
-  // POPULAR AND FOLLOWED HOSTS
-
-  Widget _hostPanels() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: _hostPanel(
-              'Popular Hosts 👑',
-              popularHosts,
-              false,
-            ),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: _hostPanel(
-              'Followed Hosts ❤️',
-              followedHosts,
-              true,
+              ],
             ),
           ),
         ],
@@ -685,226 +783,489 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _hostPanel(
-      String title,
-      List<Map<String, String>> hosts,
-      bool online,
-      ) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(8, 9, 8, 10),
-      decoration: BoxDecoration(
-        color: panel,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF302044)),
-      ),
-      child: Column(
-        children: [
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 9),
-          Row(
-            children: hosts.take(4).map((host) {
-              return Expanded(
+  // ==========================================
+  // TRENDING CREATORS
+  // ==========================================
+
+  Widget _trendingCreators(BuildContext context) {
+    final s = Responsive.scale(context);
+
+    final items = creators.isNotEmpty
+        ? creators
+        : fallbackCreators;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionHeader(
+          context,
+          'Trending Creators',
+          'See All',
+        ),
+        SizedBox(
+          height: 140 * s,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.symmetric(horizontal: 12 * s),
+            itemCount: items.length,
+            itemBuilder: (context, index) {
+              final creator = items[index];
+
+              final name = _text(
+                creator['full_name'] ?? creator['name'],
+                'Creator',
+              );
+
+              final image = _text(
+                creator['profile_image'] ?? creator['image'],
+              );
+
+              return SizedBox(
+                width: 85 * s,
                 child: Column(
                   children: [
                     Container(
-                      width: 49,
-                      height: 49,
-                      padding: const EdgeInsets.all(2),
+                      padding: EdgeInsets.all(2.5 * s),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          colors: online
-                              ? [liveRed, purple]
-                              : [
-                            const Color(0xFFFFD04A),
-                            const Color(0xFFFF8A00),
-                          ],
+                        gradient: const LinearGradient(
+                          colors: [pink, purple, blue],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
                         ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: pink.withOpacity(.35),
+                            blurRadius: 13 * s,
+                            spreadRadius: 1,
+                          ),
+                        ],
                       ),
-                      child: ClipOval(
-                        child: Image.asset(
-                          host['image']!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            color: panel,
-                            child: const Icon(
-                              Icons.person,
-                              color: Colors.white,
+                      child: CircleAvatar(
+                        radius: 31 * s,
+                        backgroundColor: card,
+                        child: ClipOval(
+                          child: SizedBox.expand(
+                            child: _networkOrAssetImage(
+                              image,
+                              fit: BoxFit.cover,
                             ),
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    SizedBox(height: 7 * s),
                     Text(
-                      host['name']!,
+                      name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: Colors.white,
-                        fontSize: 9,
+                        fontSize: 11 * s,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                    if (online)
-                      Container(
-                        margin: const EdgeInsets.only(top: 3),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: liveRed,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Text(
-                          'Live',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 8,
-                          ),
-                        ),
-                      )
-                    else
-                      const Text(
-                        '♥ 412K',
-                        style: TextStyle(
-                          color: muted,
-                          fontSize: 8,
-                        ),
+                    SizedBox(height: 2 * s),
+                    Text(
+                      creator['is_verified'] == true
+                          ? 'Verified'
+                          : 'Creator',
+                      style: TextStyle(
+                        color: muted,
+                        fontSize: 10 * s,
                       ),
+                    ),
                   ],
                 ),
               );
-            }).toList(),
+            },
           ),
-          const SizedBox(height: 9),
+        ),
+      ],
+    );
+  }
 
-          // SEE ALL BUTTON
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => AllHostsScreen(
-                    title: online ? 'Followed Hosts' : 'Popular Hosts',
-                    hosts: hosts,
-                    showLive: online,
+  // ==========================================
+  // CATEGORIES
+  // ==========================================
+
+  Widget _categoriesSection(BuildContext context) {
+    final s = Responsive.scale(context);
+
+    final items = categories.isNotEmpty
+        ? categories
+        : fallbackCategories;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionHeader(
+          context,
+          'Explore Categories',
+          'See All',
+        ),
+        SizedBox(
+          height: 112 * s,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.symmetric(horizontal: 12 * s),
+            itemCount: items.length,
+            itemBuilder: (context, index) {
+              final item = items[index];
+
+              final name = _text(item['name'], 'Category');
+
+              final selected = selectedCategory == index;
+
+              final color = categoryColors[
+              index % categoryColors.length];
+
+              return GestureDetector(
+                onTap: () {
+                  setState(() {
+                    selectedCategory = index;
+                  });
+                },
+                child: SizedBox(
+                  width: 78 * s,
+                  child: Column(
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 250),
+                        width: selected ? 65 * s : 59 * s,
+                        height: selected ? 65 * s : 59 * s,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            colors: [color, purple],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          border: Border.all(
+                            color: selected
+                                ? Colors.white
+                                : color.withOpacity(.7),
+                            width: selected ? 2 : 1,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: color.withOpacity(
+                                selected ? .65 : .3,
+                              ),
+                              blurRadius: selected ? 19 : 11,
+                              spreadRadius: selected ? 2 : 0,
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          _categoryIcon(
+                            _text(item['icon'], name),
+                          ),
+                          color: Colors.white,
+                          size: 25 * s,
+                        ),
+                      ),
+                      SizedBox(height: 7 * s),
+                      Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: selected ? color : Colors.white,
+                          fontSize: 10 * s,
+                          fontWeight: selected
+                              ? FontWeight.bold
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               );
             },
-            child: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 5),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'See All',
-                    style: TextStyle(
-                      color: pink,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(width: 4),
-                  Icon(
-                    Icons.arrow_forward,
-                    color: pink,
-                    size: 13,
-                  ),
-                ],
-              ),
-            ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
-  // VIDEO LIVE ROOMS
+  // ==========================================
+  // LIVE ROOMS
+  // ==========================================
 
-  Widget _videoRooms() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(15, 15, 15, 0),
+  Widget _liveRooms(BuildContext context) {
+    final s = Responsive.scale(context);
+    final columns = Responsive.gridCount(context);
+
+    final items = liveRooms.isNotEmpty
+        ? liveRooms
+        : (isLoading ? <Map<String, dynamic>>[] : fallbackRooms);
+
+    final selectedName = categories.isNotEmpty &&
+        selectedCategory < categories.length
+        ? _text(categories[selectedCategory]['name'], 'All')
+        : 'All';
+
+    final filteredRooms = selectedCategory == 0
+        ? items
+        : items.where((room) {
+      final roomCategory = _text(room['category']);
+
+      // Current backend live_rooms table does not
+      // contain a category field. Until it is added,
+      // show rooms rather than hiding all of them.
+      if (roomCategory.isEmpty) return true;
+
+      return roomCategory.toLowerCase() ==
+          selectedName.toLowerCase();
+    }).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionHeader(
+          context,
+          'Live Now',
+          'See All',
+        ),
+        if (isLoading && filteredRooms.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(25),
+            child: Center(
+              child: CircularProgressIndicator(color: pink),
+            ),
+          )
+        else if (filteredRooms.isEmpty)
+          Padding(
+            padding: EdgeInsets.all(25 * s),
+            child: Center(
+              child: Text(
+                'No live rooms available right now.',
+                style: TextStyle(
+                  color: muted,
+                  fontSize: 12 * s,
+                ),
+              ),
+            ),
+          )
+        else
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 12 * s),
+            child: GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: filteredRooms.length,
+              gridDelegate:
+              SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                crossAxisSpacing: 9 * s,
+                mainAxisSpacing: 12 * s,
+                childAspectRatio: .70,
+              ),
+              itemBuilder: (context, index) {
+                return _liveCard(
+                  context,
+                  filteredRooms[index],
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  // ==========================================
+  // LIVE CARD
+  // ==========================================
+
+  Widget _liveCard(
+      BuildContext context,
+      Map<String, dynamic> room,
+      ) {
+    final s = Responsive.scale(context);
+
+    final name = _text(
+      room['host_name'] ?? room['name'],
+      'SYSTEM LIVE Creator',
+    );
+
+    final title = _text(
+      room['title'],
+      'Live now',
+    );
+
+    final image = _text(
+      room['thumbnail_url'] ??
+          room['host_image'] ??
+          room['image'],
+    );
+
+    final viewers = _formatViewers(
+      room['viewer_count'] ?? room['viewers'],
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: card,
+        borderRadius: BorderRadius.circular(15 * s),
+        border: Border.all(
+          color: purple.withOpacity(.3),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: purple.withOpacity(.10),
+            blurRadius: 10 * s,
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Video Live Rooms 🎬',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _networkOrAssetImage(
+                  image,
+                  fit: BoxFit.cover,
+                  fallback: Container(
+                    color: purple.withOpacity(.2),
+                    child: Icon(
+                      Icons.person,
+                      color: Colors.white,
+                      size: 45 * s,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 8 * s,
+                  left: 8 * s,
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 8 * s,
+                      vertical: 4 * s,
+                    ),
+                    decoration: BoxDecoration(
+                      color: red,
+                      borderRadius: BorderRadius.circular(5 * s),
+                    ),
+                    child: Text(
+                      'LIVE',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 9 * s,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: 8 * s,
+                  right: 8 * s,
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 6 * s,
+                      vertical: 4 * s,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(.7),
+                      borderRadius: BorderRadius.circular(10 * s),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.remove_red_eye,
+                          color: Colors.white,
+                          size: 11 * s,
+                        ),
+                        SizedBox(width: 4 * s),
+                        Text(
+                          viewers,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 9 * s,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _videoTile(
-                  'assets/creators/video_host_1.jpg',
-                  '5.6K',
+          Padding(
+            padding: EdgeInsets.all(8 * s),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 11 * s,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: _videoTile(
-                  'assets/creators/video_host_2.jpg',
-                  '3.9K',
+                SizedBox(height: 4 * s),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: muted,
+                    fontSize: 9 * s,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _videoTile(String image, String views) {
-    return AspectRatio(
-      aspectRatio: 0.85,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(15),
-        child: Stack(
-          fit: StackFit.expand,
+  // ==========================================
+  // ERROR MESSAGE
+  // ==========================================
+
+  Widget _errorWidget(BuildContext context) {
+    final s = Responsive.scale(context);
+
+    return Padding(
+      padding: EdgeInsets.all(12 * s),
+      child: Container(
+        padding: EdgeInsets.all(12 * s),
+        decoration: BoxDecoration(
+          color: card,
+          borderRadius: BorderRadius.circular(12 * s),
+          border: Border.all(color: red.withOpacity(.5)),
+        ),
+        child: Row(
           children: [
-            Image.asset(
-              image,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                color: panel,
-                child: const Icon(
-                  Icons.videocam,
-                  color: muted,
-                  size: 40,
+            Icon(
+              Icons.wifi_off_rounded,
+              color: red,
+              size: 22 * s,
+            ),
+            SizedBox(width: 10 * s),
+            Expanded(
+              child: Text(
+                'Unable to load live data. Check your connection.',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 11 * s,
                 ),
               ),
             ),
-            Positioned(
-              left: 6,
-              top: 7,
-              child: _pill('LIVE', liveRed),
-            ),
-            Positioned(
-              right: 5,
-              top: 7,
-              child: _pill('◉ $views', Colors.black87),
-            ),
-            const Center(
-              child: Icon(
-                Icons.play_circle_fill,
-                color: Colors.white70,
-                size: 38,
+            TextButton(
+              onPressed: loadHomeData,
+              child: const Text(
+                'Retry',
+                style: TextStyle(color: pink),
               ),
             ),
           ],
@@ -913,180 +1274,71 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // TRENDING AUDIO ROOMS
-
-  Widget _audioRooms() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(15, 17, 15, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Trending Audio Rooms 🎧',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 10),
-          _audioTile(
-            'Music Lovers 🎵',
-            '1.3K Listening',
-            Icons.mic,
-            purple,
-          ),
-          const SizedBox(height: 8),
-          _audioTile(
-            'Friendship Chat 💬',
-            '892 Listening',
-            Icons.groups,
-            blue,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _audioTile(
-      String title,
-      String count,
-      IconData icon,
-      Color color,
-      ) {
-    return Container(
-      height: 76,
-      padding: const EdgeInsets.symmetric(horizontal: 9),
-      decoration: BoxDecoration(
-        color: panel,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withOpacity(0.55)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 47,
-            height: 47,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: color.withOpacity(0.2),
-              border: Border.all(color: color),
-            ),
-            child: Icon(icon, color: color, size: 25),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  '🟢 $count',
-                  style: const TextStyle(
-                    color: muted,
-                    fontSize: 9,
-                  ),
-                ),
-                const Text(
-                  '👥 👥 👥',
-                  style: TextStyle(fontSize: 9),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 7,
-            ),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              gradient: const LinearGradient(
-                colors: [pink, purple],
-              ),
-            ),
-            child: const Text(
-              'Join',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
+  // ==========================================
   // BOTTOM NAVIGATION
+  // ==========================================
 
-  Widget _bottomNavigation() {
-    return Container(
-      height: 78,
-      decoration: BoxDecoration(
-        color: const Color(0xFF100A20),
-        border: Border.all(color: purple.withOpacity(0.6)),
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(27),
+  Widget _bottomNavigation(BuildContext context) {
+    final s = Responsive.scale(context);
+
+    return SafeArea(
+      top: false,
+      child: Container(
+        height: 67 * s,
+        decoration: BoxDecoration(
+          color: const Color(0xFF100B24),
+          border: Border(
+            top: BorderSide(
+              color: purple.withOpacity(.3),
+            ),
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          _navItem(Icons.home_filled, 'Home', 0),
-          _navItem(Icons.explore_outlined, 'Discover', 1),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => selectedTab = 2),
-              child: Transform.translate(
-                offset: const Offset(0, -9),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 78,
-                      height: 53,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(30),
-                        gradient: const LinearGradient(
-                          colors: [pink, purple, blue],
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: pink.withOpacity(0.45),
-                            blurRadius: 15,
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.videocam_outlined,
-                        color: Colors.white,
-                        size: 34,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    const Text(
-                      'Go Live',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            _navItem(
+              context,
+              Icons.home_rounded,
+              'Home',
+              0,
+            ),
+            _navItem(
+              context,
+              Icons.explore_rounded,
+              'Explore',
+              1,
+            ),
+            GestureDetector(
+              onTap: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Go Live demo button'),
+                  ),
+                );
+              },
+              child: Container(
+                width: 50 * s,
+                height: 50 * s,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    colors: [pink, purple, blue],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: pink.withOpacity(.35),
+                      blurRadius: 13 * s,
                     ),
                   ],
                 ),
+                child: Icon(
+                  Icons.videocam_rounded,
+                  color: Colors.white,
+                  size: 25 * s,
+                ),
               ),
             ),
+<<<<<<< Updated upstream
           ),
           _navItem(Icons.chat_bubble_outline, 'Messages', 3),
           _navItem(
@@ -1096,186 +1348,68 @@ class _HomeScreenState extends State<HomeScreen> {
             onTap: () => Get.toNamed(AppRoutes.login),
           ),
         ],
+=======
+            _navItem(
+              context,
+              Icons.message_rounded,
+              'Messages',
+              2,
+            ),
+            _navItem(
+              context,
+              Icons.person_rounded,
+              'Profile',
+              3,
+            ),
+          ],
+        ),
+>>>>>>> Stashed changes
       ),
     );
   }
 
+<<<<<<< Updated upstream
   Widget _navItem(IconData icon, String label, int index, {VoidCallback? onTap}) {
     return Expanded(
       child: GestureDetector(
         onTap: onTap ?? () => setState(() => selectedTab = index),
+=======
+  Widget _navItem(
+      BuildContext context,
+      IconData icon,
+      String label,
+      int index,
+      ) {
+    final s = Responsive.scale(context);
+    final selected = selectedTab == index;
+
+    return GestureDetector(
+      onTap: () {
+        setState(() => selectedTab = index);
+      },
+      child: SizedBox(
+        width: 62 * s,
+>>>>>>> Stashed changes
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               icon,
-              color: selectedTab == index ? pink : Colors.white,
-              size: 25,
+              size: 21 * s,
+              color: selected ? pink : muted,
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: 3 * s),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: selectedTab == index ? Colors.white : muted,
-                fontSize: 10,
-                fontWeight: selectedTab == index
-                    ? FontWeight.bold
-                    : FontWeight.normal,
+                fontSize: 9 * s,
+                color: selected ? pink : muted,
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-// =====================================================
-// ALL HOSTS SCREEN
-// Used by both Popular Hosts and Followed Hosts.
-// =====================================================
-
-class AllHostsScreen extends StatelessWidget {
-  final String title;
-  final List<Map<String, String>> hosts;
-  final bool showLive;
-
-  const AllHostsScreen({
-    super.key,
-    required this.title,
-    required this.hosts,
-    required this.showLive,
-  });
-
-  static const Color bg = Color(0xFF080512);
-  static const Color panel = Color(0xFF171027);
-  static const Color pink = Color(0xFFFF16C8);
-  static const Color liveRed = Color(0xFFFF0000);
-  static const Color muted = Color(0xFFB8AEC8);
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: bg,
-      appBar: AppBar(
-        backgroundColor: bg,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: Text(
-          title,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        actions: [
-          IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.search),
-          ),
-        ],
-      ),
-      body: hosts.isEmpty
-          ? const Center(
-        child: Text(
-          'No creators found',
-          style: TextStyle(color: Colors.white),
-        ),
-      )
-          : GridView.builder(
-        padding: const EdgeInsets.all(15),
-        itemCount: hosts.length,
-        gridDelegate:
-        const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: 0.78,
-        ),
-        itemBuilder: (context, index) {
-          final host = hosts[index];
-
-          return Container(
-            decoration: BoxDecoration(
-              color: panel,
-              borderRadius: BorderRadius.circular(17),
-              border: Border.all(
-                color: const Color(0xFF38204B),
-              ),
-            ),
-            child: Column(
-              children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(17),
-                    ),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: Image.asset(
-                        host['image']!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
-                          color: panel,
-                          alignment: Alignment.center,
-                          child: const Icon(
-                            Icons.person,
-                            color: Colors.white,
-                            size: 55,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Column(
-                    children: [
-                      Text(
-                        host['name']!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      if (showLive)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 13,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: liveRed,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Text(
-                            '● LIVE',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        )
-                      else
-                        const Text(
-                          '♥ 412K Followers',
-                          style: TextStyle(
-                            color: muted,
-                            fontSize: 10,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
       ),
     );
   }
