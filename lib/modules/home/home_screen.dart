@@ -1,13 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-<<<<<<< Updated upstream
-import 'package:get/get.dart';
-import 'package:system_live/app/routes/app_routes.dart';
-=======
+import 'package:flutter/rendering.dart';
+import 'package:system_live/modules/explore/explore_screen.dart';
 import 'package:system_live/utils/responsive.dart';
 import 'package:system_live/services/api_services.dart';
->>>>>>> Stashed changes
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -31,19 +28,16 @@ class _HomeScreenState extends State<HomeScreen> {
   int currentBanner = 0;
 
   bool isLoading = true;
+  bool isBannerDragging = false;
   String? errorMessage;
 
   late final PageController bannerController;
   Timer? bannerTimer;
 
-  // DATABASE DATA
-
   List<Map<String, dynamic>> banners = [];
   List<Map<String, dynamic>> categories = [];
   List<Map<String, dynamic>> creators = [];
   List<Map<String, dynamic>> liveRooms = [];
-
-  // LOCAL BANNER FALLBACK
 
   final List<String> fallbackBanners = [
     'assets/creators/banner_01.png',
@@ -77,23 +71,39 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   final List<Color> categoryColors = [
-    const Color(0xFFFF27C8),
-    const Color(0xFF9B25FF),
-    const Color(0xFF00CFFF),
-    const Color(0xFFFF9D32),
-    const Color(0xFF36E0A1),
-    const Color(0xFFFF4D78),
-    const Color(0xFFFFD34E),
-    const Color(0xFF5C8DFF),
-    const Color(0xFFFF6B9D),
-    const Color(0xFF26D9C1),
+    Color(0xFFFF27C8),
+    Color(0xFF9B25FF),
+    Color(0xFF00CFFF),
+    Color(0xFFFF9D32),
+    Color(0xFF36E0A1),
+    Color(0xFFFF4D78),
+    Color(0xFFFFD34E),
+    Color(0xFF5C8DFF),
+    Color(0xFFFF6B9D),
+    Color(0xFF26D9C1),
   ];
 
   final List<Map<String, dynamic>> fallbackCreators = [
-    {'name': 'Pooja', 'image': 'assets/creators/host_pooja.jpg'},
-    {'name': 'Riya', 'image': 'assets/creators/host_riya.jpg'},
-    {'name': 'Aisha', 'image': 'assets/creators/host_aisha.jpg'},
-    {'name': 'Neha', 'image': 'assets/creators/host_neha.jpg'},
+    {
+      'name': 'Pooja',
+      'image': 'assets/creators/host_pooja.jpg',
+      'followers': '12.5K'
+    },
+    {
+      'name': 'Riya',
+      'image': 'assets/creators/host_riya.jpg',
+      'followers': '8.2K'
+    },
+    {
+      'name': 'Aisha',
+      'image': 'assets/creators/host_aisha.jpg',
+      'followers': '15K'
+    },
+    {
+      'name': 'Neha',
+      'image': 'assets/creators/host_neha.jpg',
+      'followers': '6.8K'
+    },
   ];
 
   final List<Map<String, dynamic>> fallbackRooms = [
@@ -101,28 +111,28 @@ class _HomeScreenState extends State<HomeScreen> {
       'name': 'Pooja Sharma',
       'title': 'Bollywood music night',
       'image': 'assets/creators/host_pooja.jpg',
-      'viewers': '2.4K',
+      'viewers': 2400,
       'category': 'Music',
     },
     {
       'name': 'Riya Singh',
       'title': 'Let us talk ❤️',
       'image': 'assets/creators/host_riya.jpg',
-      'viewers': '1.8K',
+      'viewers': 1800,
       'category': 'Chat',
     },
     {
       'name': 'Aisha Khan',
       'title': 'Dance with me',
       'image': 'assets/creators/host_aisha.jpg',
-      'viewers': '3.2K',
+      'viewers': 3200,
       'category': 'Dance',
     },
     {
       'name': 'Neha Das',
       'title': 'Gaming and fun',
       'image': 'assets/creators/host_neha.jpg',
-      'viewers': '950',
+      'viewers': 950,
       'category': 'Gaming',
     },
   ];
@@ -138,19 +148,23 @@ class _HomeScreenState extends State<HomeScreen> {
     bannerTimer = Timer.periodic(
       const Duration(seconds: 4),
           (_) {
-        if (!mounted || !bannerController.hasClients) return;
+        if (!mounted ||
+            !bannerController.hasClients ||
+            isBannerDragging) {
+          return;
+        }
 
         final count = banners.isNotEmpty
             ? banners.length
             : fallbackBanners.length;
 
-        if (count == 0) return;
+        if (count <= 1) return;
 
         final next = (currentBanner + 1) % count;
 
         bannerController.animateToPage(
           next,
-          duration: const Duration(milliseconds: 800),
+          duration: const Duration(milliseconds: 600),
           curve: Curves.easeInOut,
         );
       },
@@ -165,24 +179,24 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // ==========================================
-  // LOAD HOME DATA FROM NODE.JS BACKEND
+  // LOAD HOME DATA
   // ==========================================
 
   Future<void> loadHomeData() async {
-    if (mounted) {
-      setState(() {
-        isLoading = true;
-        errorMessage = null;
-      });
-    }
+    if (!mounted) return;
+
+    setState(() {
+      isLoading = true;
+      errorMessage = null;
+    });
 
     try {
       final response = await ApiService.getHome();
 
-      final data = response['data'];
+      final dynamic data = response['data'];
 
       if (data is! Map) {
-        throw Exception('Invalid home data received');
+        throw Exception('Invalid home API response');
       }
 
       final newBanners = _toMapList(data['banners']);
@@ -197,18 +211,22 @@ class _HomeScreenState extends State<HomeScreen> {
         categories = newCategories.isNotEmpty
             ? newCategories
             : fallbackCategories;
-
         creators = newCreators;
         liveRooms = newRooms;
-
         isLoading = false;
+        currentBanner = 0;
+        selectedCategory = 0;
       });
-    } catch (error) {
+
+      if (bannerController.hasClients) {
+        bannerController.jumpToPage(0);
+      }
+    } catch (e) {
       if (!mounted) return;
 
       setState(() {
         isLoading = false;
-        errorMessage = error.toString();
+        errorMessage = e.toString();
       });
     }
   }
@@ -221,10 +239,6 @@ class _HomeScreenState extends State<HomeScreen> {
         .map((item) => Map<String, dynamic>.from(item))
         .toList();
   }
-
-  // ==========================================
-  // HELPERS
-  // ==========================================
 
   String _text(dynamic value, [String fallback = '']) {
     if (value == null) return fallback;
@@ -248,6 +262,56 @@ class _HomeScreenState extends State<HomeScreen> {
     return number.toString();
   }
 
+  String _imageSource(Map<String, dynamic> item) {
+    return _text(
+      item['image_url'] ??
+          item['profile_image'] ??
+          item['thumbnail_url'] ??
+          item['host_image'] ??
+          item['image'],
+    );
+  }
+
+  Widget _image(
+      String source, {
+        BoxFit fit = BoxFit.cover,
+      }) {
+    if (source.startsWith('http://') ||
+        source.startsWith('https://')) {
+      return Image.network(
+        source,
+        fit: fit,
+        errorBuilder: (_, __, ___) => _imageFallback(),
+      );
+    }
+
+    if (source.startsWith('assets/')) {
+      return Image.asset(
+        source,
+        fit: fit,
+        errorBuilder: (_, __, ___) => _imageFallback(),
+      );
+    }
+
+    return _imageFallback();
+  }
+
+  Widget _imageFallback() {
+    return Container(
+      color: card,
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.person_rounded,
+        color: muted,
+        size: 35,
+      ),
+    );
+  }
+
+  // ==========================================
+  // CATEGORY ICONS
+  // ==========================================
+
   IconData _categoryIcon(String value) {
     switch (value.toLowerCase()) {
       case 'music':
@@ -256,80 +320,32 @@ class _HomeScreenState extends State<HomeScreen> {
         return Icons.sensors_rounded;
       case 'chat':
         return Icons.chat_bubble_rounded;
-      case 'gamepad':
       case 'gaming':
+      case 'gamepad':
         return Icons.sports_esports_rounded;
       case 'party':
         return Icons.celebration_rounded;
-      case 'mic':
       case 'singing':
+      case 'mic':
         return Icons.mic_rounded;
-      case 'sparkles':
       case 'beauty':
+      case 'sparkles':
         return Icons.face_retouching_natural;
-      case 'laugh':
       case 'comedy':
+      case 'laugh':
         return Icons.mood_rounded;
-      case 'trophy':
       case 'sports':
+      case 'trophy':
         return Icons.sports_soccer_rounded;
       default:
         return Icons.grid_view_rounded;
     }
   }
 
-  Widget _networkOrAssetImage(
-      String source, {
-        BoxFit fit = BoxFit.cover,
-        Widget? fallback,
-      }) {
-    if (source.startsWith('http://') ||
-        source.startsWith('https://')) {
-      return Image.network(
-        source,
-        fit: fit,
-        errorBuilder: (_, __, ___) {
-          return fallback ??
-              Container(
-                color: card,
-                child: const Icon(
-                  Icons.person,
-                  color: Colors.white,
-                ),
-              );
-        },
-      );
-    }
-
-    if (source.startsWith('assets/')) {
-      return Image.asset(
-        source,
-        fit: fit,
-        errorBuilder: (_, __, ___) {
-          return fallback ??
-              Container(
-                color: card,
-                child: const Icon(
-                  Icons.person,
-                  color: Colors.white,
-                ),
-              );
-        },
-      );
-    }
-
-    return fallback ??
-        Container(
-          color: card,
-          child: const Icon(
-            Icons.person,
-            color: Colors.white,
-          ),
-        );
-  }
-
   // ==========================================
-  // MAIN SCREEN
+  // MAIN BUILD
+  // FIXED HEADER + SEARCH + FILTER
+  // SCROLLABLE BANNER AND CONTENT
   // ==========================================
 
   @override
@@ -342,20 +358,30 @@ class _HomeScreenState extends State<HomeScreen> {
         bottom: false,
         child: Column(
           children: [
+            // FIXED HEADER
             _topHeader(context),
+
+            // FIXED SEARCH BAR
             _searchBar(context),
+
+            // FIXED FILTER TABS
             _filterTabs(context),
-            _heroBanner(context),
+
+            // SCROLLABLE CONTENT
             Expanded(
               child: RefreshIndicator(
                 color: pink,
                 backgroundColor: card,
                 onRefresh: loadHomeData,
                 child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
                   padding: EdgeInsets.only(bottom: 18 * s),
                   children: [
+                    // SCROLLABLE BANNER
+                    _heroBanner(context),
+
                     if (isLoading)
-                      const LinearProgressIndicator(
+                      LinearProgressIndicator(
                         color: pink,
                         backgroundColor: card,
                         minHeight: 2,
@@ -431,12 +457,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             fontSize: 19 * s,
                             fontWeight: FontWeight.w900,
                             letterSpacing: 1 * s,
-                            shadows: [
-                              Shadow(
-                                color: pink.withOpacity(.85),
-                                blurRadius: 12 * s,
-                              ),
-                            ],
                           ),
                         ),
                       ],
@@ -446,8 +466,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 SizedBox(height: 3 * s),
                 Text(
                   'YOUR STAGE. YOUR WORLD.',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: muted,
                     fontSize: 8 * s,
@@ -485,7 +503,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Icon(
             Icons.diamond_rounded,
-            color: const Color(0xFFFFD34E),
+            color: Color(0xFFFFD34E),
             size: 17 * s,
           ),
           SizedBox(width: 5 * s),
@@ -548,11 +566,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         child: Row(
           children: [
-            Icon(
-              Icons.search,
-              color: muted,
-              size: 22 * s,
-            ),
+            Icon(Icons.search, color: muted, size: 22 * s),
             SizedBox(width: 10 * s),
             Expanded(
               child: TextField(
@@ -638,7 +652,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // ==========================================
-  // AUTOMATIC BANNERS
+  // SWIPEABLE AUTO-SCROLLING BANNERS
   // ==========================================
 
   Widget _heroBanner(BuildContext context) {
@@ -659,32 +673,52 @@ class _HomeScreenState extends State<HomeScreen> {
             aspectRatio: 16 / 9,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(17 * s),
-              child: PageView.builder(
-                controller: bannerController,
-                itemCount: count,
-                onPageChanged: (index) {
-                  setState(() => currentBanner = index);
-                },
-                itemBuilder: (context, index) {
-                  final source = banners.isNotEmpty
-                      ? _text(banners[index]['image_url'])
-                      : fallbackBanners[index];
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (notification) {
+                  if (notification is UserScrollNotification) {
+                    final dragging =
+                        notification.direction != ScrollDirection.idle;
 
-                  return _networkOrAssetImage(
-                    source,
-                    fit: BoxFit.cover,
-                    fallback: Container(
-                      color: card,
-                      child: const Center(
-                        child: Icon(
-                          Icons.image_not_supported_outlined,
-                          color: muted,
-                          size: 35,
-                        ),
-                      ),
-                    ),
-                  );
+                    if (isBannerDragging != dragging && mounted) {
+                      setState(() {
+                        isBannerDragging = dragging;
+                      });
+                    }
+                  }
+
+                  if (notification is ScrollEndNotification &&
+                      isBannerDragging &&
+                      mounted) {
+                    setState(() {
+                      isBannerDragging = false;
+                    });
+                  }
+
+                  return false;
                 },
+                child: PageView.builder(
+                  controller: bannerController,
+                  physics: const PageScrollPhysics(),
+                  pageSnapping: true,
+                  itemCount: count,
+                  onPageChanged: (index) {
+                    setState(() {
+                      currentBanner = index;
+                    });
+                  },
+                  itemBuilder: (context, index) {
+                    final source = banners.isNotEmpty
+                        ? _imageSource(banners[index])
+                        : fallbackBanners[index];
+
+                    return SizedBox.expand(
+                      child: _image(
+                        source,
+                        fit: BoxFit.cover,
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -705,12 +739,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 250),
                   margin: EdgeInsets.symmetric(horizontal: 3 * s),
-                  width: active ? 19 * s : 6 * s,
-                  height: 6 * s,
+                  width: active ? 25 * s : 7 * s,
+                  height: 7 * s,
                   decoration: BoxDecoration(
-                    color: active
-                        ? pink
-                        : muted.withOpacity(.4),
+                    color: active ? pink : muted.withOpacity(.4),
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
@@ -797,11 +829,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionHeader(
-          context,
-          'Trending Creators',
-          'See All',
-        ),
+        _sectionHeader(context, 'Trending Creators', 'See All'),
         SizedBox(
           height: 140 * s,
           child: ListView.builder(
@@ -816,9 +844,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 'Creator',
               );
 
-              final image = _text(
-                creator['profile_image'] ?? creator['image'],
-              );
+              final image = _imageSource(creator);
 
               return SizedBox(
                 width: 85 * s,
@@ -828,10 +854,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: EdgeInsets.all(2.5 * s),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: const LinearGradient(
+                        gradient: LinearGradient(
                           colors: [pink, purple, blue],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
                         ),
                         boxShadow: [
                           BoxShadow(
@@ -846,10 +870,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         backgroundColor: card,
                         child: ClipOval(
                           child: SizedBox.expand(
-                            child: _networkOrAssetImage(
-                              image,
-                              fit: BoxFit.cover,
-                            ),
+                            child: _image(image),
                           ),
                         ),
                       ),
@@ -867,9 +888,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     SizedBox(height: 2 * s),
                     Text(
-                      creator['is_verified'] == true
-                          ? 'Verified'
-                          : 'Creator',
+                      _text(
+                        creator['followers_count'] ??
+                            creator['followers'],
+                        'Creator',
+                      ),
                       style: TextStyle(
                         color: muted,
                         fontSize: 10 * s,
@@ -899,11 +922,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionHeader(
-          context,
-          'Explore Categories',
-          'See All',
-        ),
+        _sectionHeader(context, 'Explore Categories', 'See All'),
         SizedBox(
           height: 112 * s,
           child: ListView.builder(
@@ -914,11 +933,9 @@ class _HomeScreenState extends State<HomeScreen> {
               final item = items[index];
 
               final name = _text(item['name'], 'Category');
-
               final selected = selectedCategory == index;
-
-              final color = categoryColors[
-              index % categoryColors.length];
+              final color =
+              categoryColors[index % categoryColors.length];
 
               return GestureDetector(
                 onTap: () {
@@ -931,15 +948,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     children: [
                       AnimatedContainer(
-                        duration: const Duration(milliseconds: 250),
+                        duration: Duration(milliseconds: 250),
                         width: selected ? 65 * s : 59 * s,
                         height: selected ? 65 * s : 59 * s,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           gradient: LinearGradient(
                             colors: [color, purple],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
                           ),
                           border: Border.all(
                             color: selected
@@ -999,7 +1014,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final items = liveRooms.isNotEmpty
         ? liveRooms
-        : (isLoading ? <Map<String, dynamic>>[] : fallbackRooms);
+        : (isLoading
+        ? <Map<String, dynamic>>[]
+        : fallbackRooms);
 
     final selectedName = categories.isNotEmpty &&
         selectedCategory < categories.length
@@ -1011,9 +1028,6 @@ class _HomeScreenState extends State<HomeScreen> {
         : items.where((room) {
       final roomCategory = _text(room['category']);
 
-      // Current backend live_rooms table does not
-      // contain a category field. Until it is added,
-      // show rooms rather than hiding all of them.
       if (roomCategory.isEmpty) return true;
 
       return roomCategory.toLowerCase() ==
@@ -1023,14 +1037,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionHeader(
-          context,
-          'Live Now',
-          'See All',
-        ),
+        _sectionHeader(context, 'Live Now', 'See All'),
         if (isLoading && filteredRooms.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(25),
+          Padding(
+            padding: EdgeInsets.all(25 * s),
             child: Center(
               child: CircularProgressIndicator(color: pink),
             ),
@@ -1053,7 +1063,7 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: EdgeInsets.symmetric(horizontal: 12 * s),
             child: GridView.builder(
               shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
+              physics: NeverScrollableScrollPhysics(),
               itemCount: filteredRooms.length,
               gridDelegate:
               SliverGridDelegateWithFixedCrossAxisCount(
@@ -1089,16 +1099,8 @@ class _HomeScreenState extends State<HomeScreen> {
       'SYSTEM LIVE Creator',
     );
 
-    final title = _text(
-      room['title'],
-      'Live now',
-    );
-
-    final image = _text(
-      room['thumbnail_url'] ??
-          room['host_image'] ??
-          room['image'],
-    );
+    final title = _text(room['title'], 'Live now');
+    final image = _imageSource(room);
 
     final viewers = _formatViewers(
       room['viewer_count'] ?? room['viewers'],
@@ -1108,9 +1110,7 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(
         color: card,
         borderRadius: BorderRadius.circular(15 * s),
-        border: Border.all(
-          color: purple.withOpacity(.3),
-        ),
+        border: Border.all(color: purple.withOpacity(.3)),
         boxShadow: [
           BoxShadow(
             color: purple.withOpacity(.10),
@@ -1126,18 +1126,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                _networkOrAssetImage(
-                  image,
-                  fit: BoxFit.cover,
-                  fallback: Container(
-                    color: purple.withOpacity(.2),
-                    child: Icon(
-                      Icons.person,
-                      color: Colors.white,
-                      size: 45 * s,
-                    ),
-                  ),
-                ),
+                _image(image),
                 Positioned(
                   top: 8 * s,
                   left: 8 * s,
@@ -1229,7 +1218,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // ==========================================
-  // ERROR MESSAGE
+  // ERROR WIDGET
   // ==========================================
 
   Widget _errorWidget(BuildContext context) {
@@ -1263,7 +1252,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             TextButton(
               onPressed: loadHomeData,
-              child: const Text(
+              child: Text(
                 'Retry',
                 style: TextStyle(color: pink),
               ),
@@ -1286,7 +1275,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Container(
         height: 67 * s,
         decoration: BoxDecoration(
-          color: const Color(0xFF100B24),
+          color: Color(0xFF100B24),
           border: Border(
             top: BorderSide(
               color: purple.withOpacity(.3),
@@ -1296,22 +1285,12 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _navItem(
-              context,
-              Icons.home_rounded,
-              'Home',
-              0,
-            ),
-            _navItem(
-              context,
-              Icons.explore_rounded,
-              'Explore',
-              1,
-            ),
+            _navItem(context, Icons.home_rounded, 'Home', 0),
+            _navItem(context, Icons.explore_rounded, 'Explore', 1),
             GestureDetector(
               onTap: () {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
+                  SnackBar(
                     content: Text('Go Live demo button'),
                   ),
                 );
@@ -1321,7 +1300,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 height: 50 * s,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: const LinearGradient(
+                  gradient: LinearGradient(
                     colors: [pink, purple, blue],
                   ),
                   boxShadow: [
@@ -1338,42 +1317,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-<<<<<<< Updated upstream
-          ),
-          _navItem(Icons.chat_bubble_outline, 'Messages', 3),
-          _navItem(
-            Icons.person_outline,
-            'Profile',
-            4,
-            onTap: () => Get.toNamed(AppRoutes.login),
-          ),
-        ],
-=======
-            _navItem(
-              context,
-              Icons.message_rounded,
-              'Messages',
-              2,
-            ),
-            _navItem(
-              context,
-              Icons.person_rounded,
-              'Profile',
-              3,
-            ),
+            _navItem(context, Icons.message_rounded, 'Messages', 2),
+            _navItem(context, Icons.person_rounded, 'Profile', 3),
           ],
         ),
->>>>>>> Stashed changes
       ),
     );
   }
 
-<<<<<<< Updated upstream
-  Widget _navItem(IconData icon, String label, int index, {VoidCallback? onTap}) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap ?? () => setState(() => selectedTab = index),
-=======
   Widget _navItem(
       BuildContext context,
       IconData icon,
@@ -1385,11 +1336,21 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return GestureDetector(
       onTap: () {
-        setState(() => selectedTab = index);
+        if (index == 1) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const ExploreScreen(),
+            ),
+          );
+        } else {
+          setState(() {
+            selectedTab = index;
+          });
+        }
       },
       child: SizedBox(
         width: 62 * s,
->>>>>>> Stashed changes
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
