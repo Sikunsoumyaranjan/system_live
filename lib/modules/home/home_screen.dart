@@ -29,6 +29,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool isLoading = true;
   bool isBannerDragging = false;
+
   String? errorMessage;
 
   late final PageController bannerController;
@@ -38,6 +39,19 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Map<String, dynamic>> categories = [];
   List<Map<String, dynamic>> creators = [];
   List<Map<String, dynamic>> liveRooms = [];
+
+  final List<Widget> _pages = const [
+    _HomeContentPlaceholder(),
+    ExploreScreen(),
+    _SimpleTabPage(
+      title: 'Messages',
+      icon: Icons.chat_bubble_outline_rounded,
+    ),
+    _SimpleTabPage(
+      title: 'Profile',
+      icon: Icons.person_outline_rounded,
+    ),
+  ];
 
   final List<String> fallbackBanners = [
     'assets/creators/banner_01.png',
@@ -70,7 +84,7 @@ class _HomeScreenState extends State<HomeScreen> {
     {'name': 'Sports', 'icon': 'trophy'},
   ];
 
-  final List<Color> categoryColors = [
+  final List<Color> categoryColors = const [
     Color(0xFFFF27C8),
     Color(0xFF9B25FF),
     Color(0xFF00CFFF),
@@ -178,10 +192,6 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  // ==========================================
-  // LOAD HOME DATA
-  // ==========================================
-
   Future<void> loadHomeData() async {
     if (!mounted) return;
 
@@ -272,10 +282,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _image(
-      String source, {
-        BoxFit fit = BoxFit.cover,
-      }) {
+  Widget _image(String source, {BoxFit fit = BoxFit.cover}) {
     if (source.startsWith('http://') ||
         source.startsWith('https://')) {
       return Image.network(
@@ -308,10 +315,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ==========================================
-  // CATEGORY ICONS
-  // ==========================================
-
   IconData _categoryIcon(String value) {
     switch (value.toLowerCase()) {
       case 'music':
@@ -342,11 +345,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // ==========================================
-  // MAIN BUILD
-  // FIXED HEADER + SEARCH + FILTER
-  // SCROLLABLE BANNER AND CONTENT
-  // ==========================================
+  // MAIN APP SHELL: ONE FIXED BOTTOM NAVIGATION BAR
 
   @override
   Widget build(BuildContext context) {
@@ -356,46 +355,18 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: bg,
       body: SafeArea(
         bottom: false,
-        child: Column(
+        child: IndexedStack(
+          index: selectedTab,
           children: [
-            // FIXED HEADER
-            _topHeader(context),
-
-            // FIXED SEARCH BAR
-            _searchBar(context),
-
-            // FIXED FILTER TABS
-            _filterTabs(context),
-
-            // SCROLLABLE CONTENT
-            Expanded(
-              child: RefreshIndicator(
-                color: pink,
-                backgroundColor: card,
-                onRefresh: loadHomeData,
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: EdgeInsets.only(bottom: 18 * s),
-                  children: [
-                    // SCROLLABLE BANNER
-                    _heroBanner(context),
-
-                    if (isLoading)
-                      LinearProgressIndicator(
-                        color: pink,
-                        backgroundColor: card,
-                        minHeight: 2,
-                      ),
-
-                    if (errorMessage != null)
-                      _errorWidget(context),
-
-                    _trendingCreators(context),
-                    _categoriesSection(context),
-                    _liveRooms(context),
-                  ],
-                ),
-              ),
+            _buildHomePage(context),
+            const ExploreScreen(),
+            const _SimpleTabPage(
+              title: 'Messages',
+              icon: Icons.chat_bubble_outline_rounded,
+            ),
+            const _SimpleTabPage(
+              title: 'Profile',
+              icon: Icons.person_outline_rounded,
             ),
           ],
         ),
@@ -404,9 +375,41 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ==========================================
-  // HEADER
-  // ==========================================
+  Widget _buildHomePage(BuildContext context) {
+    final s = Responsive.scale(context);
+
+    return Column(
+      children: [
+        _topHeader(context),
+        _searchBar(context),
+        _filterTabs(context),
+        Expanded(
+          child: RefreshIndicator(
+            color: pink,
+            backgroundColor: card,
+            onRefresh: loadHomeData,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.only(bottom: 18 * s),
+              children: [
+                _heroBanner(context),
+                if (isLoading)
+                  const LinearProgressIndicator(
+                    color: pink,
+                    backgroundColor: card,
+                    minHeight: 2,
+                  ),
+                if (errorMessage != null) _errorWidget(context),
+                _trendingCreators(context),
+                _categoriesSection(context),
+                _liveRooms(context),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _topHeader(BuildContext context) {
     final s = Responsive.scale(context);
@@ -503,7 +506,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Icon(
             Icons.diamond_rounded,
-            color: Color(0xFFFFD34E),
+            color: const Color(0xFFFFD34E),
             size: 17 * s,
           ),
           SizedBox(width: 5 * s),
@@ -536,17 +539,9 @@ class _HomeScreenState extends State<HomeScreen> {
         color: card,
         borderRadius: BorderRadius.circular(13 * s),
       ),
-      child: Icon(
-        icon,
-        color: Colors.white,
-        size: 21 * s,
-      ),
+      child: Icon(icon, color: Colors.white, size: 21 * s),
     );
   }
-
-  // ==========================================
-  // SEARCH
-  // ==========================================
 
   Widget _searchBar(BuildContext context) {
     final s = Responsive.scale(context);
@@ -585,20 +580,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-            Icon(
-              Icons.tune_rounded,
-              color: pink,
-              size: 22 * s,
-            ),
+            Icon(Icons.tune_rounded, color: pink, size: 22 * s),
           ],
         ),
       ),
     );
   }
-
-  // ==========================================
-  // FILTER TABS
-  // ==========================================
 
   Widget _filterTabs(BuildContext context) {
     final s = Responsive.scale(context);
@@ -613,9 +600,7 @@ class _HomeScreenState extends State<HomeScreen> {
           final selected = selectedFilter == index;
 
           return GestureDetector(
-            onTap: () {
-              setState(() => selectedFilter = index);
-            },
+            onTap: () => setState(() => selectedFilter = index),
             child: Container(
               margin: EdgeInsets.symmetric(
                 horizontal: 4 * s,
@@ -627,9 +612,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               decoration: BoxDecoration(
                 gradient: selected
-                    ? const LinearGradient(
-                  colors: [purple, pink],
-                )
+                    ? const LinearGradient(colors: [purple, pink])
                     : null,
                 color: selected ? null : card,
                 borderRadius: BorderRadius.circular(22 * s),
@@ -651,13 +634,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ==========================================
-  // SWIPEABLE AUTO-SCROLLING BANNERS
-  // ==========================================
-
   Widget _heroBanner(BuildContext context) {
     final s = Responsive.scale(context);
-
     final count = banners.isNotEmpty
         ? banners.length
         : fallbackBanners.length;
@@ -680,31 +658,23 @@ class _HomeScreenState extends State<HomeScreen> {
                         notification.direction != ScrollDirection.idle;
 
                     if (isBannerDragging != dragging && mounted) {
-                      setState(() {
-                        isBannerDragging = dragging;
-                      });
+                      setState(() => isBannerDragging = dragging);
                     }
                   }
 
                   if (notification is ScrollEndNotification &&
                       isBannerDragging &&
                       mounted) {
-                    setState(() {
-                      isBannerDragging = false;
-                    });
+                    setState(() => isBannerDragging = false);
                   }
 
                   return false;
                 },
                 child: PageView.builder(
                   controller: bannerController,
-                  physics: const PageScrollPhysics(),
-                  pageSnapping: true,
                   itemCount: count,
                   onPageChanged: (index) {
-                    setState(() {
-                      currentBanner = index;
-                    });
+                    setState(() => currentBanner = index);
                   },
                   itemBuilder: (context, index) {
                     final source = banners.isNotEmpty
@@ -712,10 +682,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         : fallbackBanners[index];
 
                     return SizedBox.expand(
-                      child: _image(
-                        source,
-                        fit: BoxFit.cover,
-                      ),
+                      child: _image(source, fit: BoxFit.cover),
                     );
                   },
                 ),
@@ -754,10 +721,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ==========================================
-  // SECTION HEADER
-  // ==========================================
-
   Widget _sectionHeader(
       BuildContext context,
       String title,
@@ -766,12 +729,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final s = Responsive.scale(context);
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        16 * s,
-        14 * s,
-        16 * s,
-        11 * s,
-      ),
+      padding: EdgeInsets.fromLTRB(16 * s, 14 * s, 16 * s, 11 * s),
       child: Row(
         children: [
           Expanded(
@@ -787,9 +745,7 @@ class _HomeScreenState extends State<HomeScreen> {
           GestureDetector(
             onTap: () {
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('$title - See All demo'),
-                ),
+                SnackBar(content: Text('$title - See All demo')),
               );
             },
             child: Row(
@@ -802,11 +758,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Icon(
-                  Icons.chevron_right,
-                  color: pink,
-                  size: 19 * s,
-                ),
+                Icon(Icons.chevron_right, color: pink, size: 19 * s),
               ],
             ),
           ),
@@ -815,16 +767,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ==========================================
-  // TRENDING CREATORS
-  // ==========================================
-
   Widget _trendingCreators(BuildContext context) {
     final s = Responsive.scale(context);
-
-    final items = creators.isNotEmpty
-        ? creators
-        : fallbackCreators;
+    final items = creators.isNotEmpty ? creators : fallbackCreators;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -844,8 +789,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 'Creator',
               );
 
-              final image = _imageSource(creator);
-
               return SizedBox(
                 width: 85 * s,
                 child: Column(
@@ -854,7 +797,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: EdgeInsets.all(2.5 * s),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: LinearGradient(
+                        gradient: const LinearGradient(
                           colors: [pink, purple, blue],
                         ),
                         boxShadow: [
@@ -870,7 +813,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         backgroundColor: card,
                         child: ClipOval(
                           child: SizedBox.expand(
-                            child: _image(image),
+                            child: _image(_imageSource(creator)),
                           ),
                         ),
                       ),
@@ -889,14 +832,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     SizedBox(height: 2 * s),
                     Text(
                       _text(
-                        creator['followers_count'] ??
-                            creator['followers'],
+                        creator['followers_count'] ?? creator['followers'],
                         'Creator',
                       ),
-                      style: TextStyle(
-                        color: muted,
-                        fontSize: 10 * s,
-                      ),
+                      style: TextStyle(color: muted, fontSize: 10 * s),
                     ),
                   ],
                 ),
@@ -908,13 +847,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ==========================================
-  // CATEGORIES
-  // ==========================================
-
   Widget _categoriesSection(BuildContext context) {
     final s = Responsive.scale(context);
-
     final items = categories.isNotEmpty
         ? categories
         : fallbackCategories;
@@ -931,24 +865,18 @@ class _HomeScreenState extends State<HomeScreen> {
             itemCount: items.length,
             itemBuilder: (context, index) {
               final item = items[index];
-
               final name = _text(item['name'], 'Category');
               final selected = selectedCategory == index;
-              final color =
-              categoryColors[index % categoryColors.length];
+              final color = categoryColors[index % categoryColors.length];
 
               return GestureDetector(
-                onTap: () {
-                  setState(() {
-                    selectedCategory = index;
-                  });
-                },
+                onTap: () => setState(() => selectedCategory = index),
                 child: SizedBox(
                   width: 78 * s,
                   child: Column(
                     children: [
                       AnimatedContainer(
-                        duration: Duration(milliseconds: 250),
+                        duration: const Duration(milliseconds: 250),
                         width: selected ? 65 * s : 59 * s,
                         height: selected ? 65 * s : 59 * s,
                         decoration: BoxDecoration(
@@ -957,25 +885,19 @@ class _HomeScreenState extends State<HomeScreen> {
                             colors: [color, purple],
                           ),
                           border: Border.all(
-                            color: selected
-                                ? Colors.white
-                                : color.withOpacity(.7),
+                            color: selected ? Colors.white : color.withOpacity(.7),
                             width: selected ? 2 : 1,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: color.withOpacity(
-                                selected ? .65 : .3,
-                              ),
+                              color: color.withOpacity(selected ? .65 : .3),
                               blurRadius: selected ? 19 : 11,
                               spreadRadius: selected ? 2 : 0,
                             ),
                           ],
                         ),
                         child: Icon(
-                          _categoryIcon(
-                            _text(item['icon'], name),
-                          ),
+                          _categoryIcon(_text(item['icon'], name)),
                           color: Colors.white,
                           size: 25 * s,
                         ),
@@ -988,9 +910,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: TextStyle(
                           color: selected ? color : Colors.white,
                           fontSize: 10 * s,
-                          fontWeight: selected
-                              ? FontWeight.bold
-                              : FontWeight.w500,
+                          fontWeight: selected ? FontWeight.bold : FontWeight.w500,
                         ),
                       ),
                     ],
@@ -1004,19 +924,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ==========================================
-  // LIVE ROOMS
-  // ==========================================
-
   Widget _liveRooms(BuildContext context) {
     final s = Responsive.scale(context);
     final columns = Responsive.gridCount(context);
 
     final items = liveRooms.isNotEmpty
         ? liveRooms
-        : (isLoading
-        ? <Map<String, dynamic>>[]
-        : fallbackRooms);
+        : (isLoading ? <Map<String, dynamic>>[] : fallbackRooms);
 
     final selectedName = categories.isNotEmpty &&
         selectedCategory < categories.length
@@ -1027,11 +941,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ? items
         : items.where((room) {
       final roomCategory = _text(room['category']);
-
       if (roomCategory.isEmpty) return true;
-
-      return roomCategory.toLowerCase() ==
-          selectedName.toLowerCase();
+      return roomCategory.toLowerCase() == selectedName.toLowerCase();
     }).toList();
 
     return Column(
@@ -1041,9 +952,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (isLoading && filteredRooms.isEmpty)
           Padding(
             padding: EdgeInsets.all(25 * s),
-            child: Center(
-              child: CircularProgressIndicator(color: pink),
-            ),
+            child: Center(child: CircularProgressIndicator(color: pink)),
           )
         else if (filteredRooms.isEmpty)
           Padding(
@@ -1051,10 +960,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Center(
               child: Text(
                 'No live rooms available right now.',
-                style: TextStyle(
-                  color: muted,
-                  fontSize: 12 * s,
-                ),
+                style: TextStyle(color: muted, fontSize: 12 * s),
               ),
             ),
           )
@@ -1063,20 +969,16 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: EdgeInsets.symmetric(horizontal: 12 * s),
             child: GridView.builder(
               shrinkWrap: true,
-              physics: NeverScrollableScrollPhysics(),
+              physics: const NeverScrollableScrollPhysics(),
               itemCount: filteredRooms.length,
-              gridDelegate:
-              SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: columns,
                 crossAxisSpacing: 9 * s,
                 mainAxisSpacing: 12 * s,
                 childAspectRatio: .70,
               ),
               itemBuilder: (context, index) {
-                return _liveCard(
-                  context,
-                  filteredRooms[index],
-                );
+                return _liveCard(context, filteredRooms[index]);
               },
             ),
           ),
@@ -1084,14 +986,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ==========================================
-  // LIVE CARD
-  // ==========================================
-
-  Widget _liveCard(
-      BuildContext context,
-      Map<String, dynamic> room,
-      ) {
+  Widget _liveCard(BuildContext context, Map<String, dynamic> room) {
     final s = Responsive.scale(context);
 
     final name = _text(
@@ -1112,10 +1007,7 @@ class _HomeScreenState extends State<HomeScreen> {
         borderRadius: BorderRadius.circular(15 * s),
         border: Border.all(color: purple.withOpacity(.3)),
         boxShadow: [
-          BoxShadow(
-            color: purple.withOpacity(.10),
-            blurRadius: 10 * s,
-          ),
+          BoxShadow(color: purple.withOpacity(.10), blurRadius: 10 * s),
         ],
       ),
       clipBehavior: Clip.antiAlias,
@@ -1164,18 +1056,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Icons.remove_red_eye,
-                          color: Colors.white,
-                          size: 11 * s,
-                        ),
+                        Icon(Icons.remove_red_eye, color: Colors.white, size: 11 * s),
                         SizedBox(width: 4 * s),
                         Text(
                           viewers,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 9 * s,
-                          ),
+                          style: TextStyle(color: Colors.white, fontSize: 9 * s),
                         ),
                       ],
                     ),
@@ -1204,10 +1089,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: muted,
-                    fontSize: 9 * s,
-                  ),
+                  style: TextStyle(color: muted, fontSize: 9 * s),
                 ),
               ],
             ),
@@ -1216,10 +1098,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
-
-  // ==========================================
-  // ERROR WIDGET
-  // ==========================================
 
   Widget _errorWidget(BuildContext context) {
     final s = Responsive.scale(context);
@@ -1235,27 +1113,17 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         child: Row(
           children: [
-            Icon(
-              Icons.wifi_off_rounded,
-              color: red,
-              size: 22 * s,
-            ),
+            Icon(Icons.wifi_off_rounded, color: red, size: 22 * s),
             SizedBox(width: 10 * s),
             Expanded(
               child: Text(
                 'Unable to load live data. Check your connection.',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 11 * s,
-                ),
+                style: TextStyle(color: Colors.white, fontSize: 11 * s),
               ),
             ),
             TextButton(
               onPressed: loadHomeData,
-              child: Text(
-                'Retry',
-                style: TextStyle(color: pink),
-              ),
+              child: Text('Retry', style: TextStyle(color: pink)),
             ),
           ],
         ),
@@ -1263,9 +1131,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ==========================================
-  // BOTTOM NAVIGATION
-  // ==========================================
+  // SHARED FIXED NAVIGATION
 
   Widget _bottomNavigation(BuildContext context) {
     final s = Responsive.scale(context);
@@ -1275,32 +1141,24 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Container(
         height: 67 * s,
         decoration: BoxDecoration(
-          color: Color(0xFF100B24),
+          color: const Color(0xFF100B24),
           border: Border(
-            top: BorderSide(
-              color: purple.withOpacity(.3),
-            ),
+            top: BorderSide(color: purple.withOpacity(.3)),
           ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _navItem(context, Icons.home_rounded, 'Home', 0),
-            _navItem(context, Icons.explore_rounded, 'Explore', 1),
+            _navItem(Icons.home_rounded, 'Home', 0),
+            _navItem(Icons.search_rounded, 'Explore', 1),
             GestureDetector(
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Go Live demo button'),
-                  ),
-                );
-              },
+              onTap: _goLive,
               child: Container(
                 width: 50 * s,
                 height: 50 * s,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(
+                  gradient: const LinearGradient(
                     colors: [pink, purple, blue],
                   ),
                   boxShadow: [
@@ -1317,36 +1175,31 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-            _navItem(context, Icons.message_rounded, 'Messages', 2),
-            _navItem(context, Icons.person_rounded, 'Profile', 3),
+            _navItem(Icons.chat_bubble_outline_rounded, 'Messages', 2),
+            _navItem(Icons.person_rounded, 'Profile', 3),
           ],
         ),
       ),
     );
   }
 
-  Widget _navItem(
-      BuildContext context,
-      IconData icon,
-      String label,
-      int index,
-      ) {
+  void _goLive() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Go Live screen will be connected next.'),
+      ),
+    );
+  }
+
+  Widget _navItem(IconData icon, String label, int index) {
     final s = Responsive.scale(context);
     final selected = selectedTab == index;
 
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: () {
-        if (index == 1) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const ExploreScreen(),
-            ),
-          );
-        } else {
-          setState(() {
-            selectedTab = index;
-          });
+        if (selectedTab != index) {
+          setState(() => selectedTab = index);
         }
       },
       child: SizedBox(
@@ -1373,5 +1226,62 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+  }
+}
+
+// TEMPORARY MESSAGES AND PROFILE SCREENS.
+// Replace these with your real screen widgets when ready.
+
+class _SimpleTabPage extends StatelessWidget {
+  final String title;
+  final IconData icon;
+
+  const _SimpleTabPage({
+    required this.title,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: const Color(0xFF070619),
+      width: double.infinity,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 65, color: const Color(0xFFFF27C8)),
+            const SizedBox(height: 14),
+            Text(
+              title,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'SYSTEM LIVE',
+              style: TextStyle(
+                color: Color(0xFFB9B4D0),
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// This placeholder is not used by the IndexedStack.
+// The actual Home page is built by _buildHomePage().
+class _HomeContentPlaceholder extends StatelessWidget {
+  const _HomeContentPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox.shrink();
   }
 }

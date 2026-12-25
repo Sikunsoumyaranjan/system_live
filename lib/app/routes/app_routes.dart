@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+import 'package:system_live/app/navigation/main_navigation_screen.dart';
 import 'package:system_live/modules/auth/controller/login_controller.dart';
 import 'package:system_live/modules/auth/controller/otp_controller.dart';
 import 'package:system_live/modules/auth/views/login_screen.dart';
@@ -38,6 +39,8 @@ class AppRoutes {
         );
       }),
     ),
-    GetPage(name: home, page: () => const HomeScreen()),
+    GetPage(
+        name: home,
+        page: () => const MainNavigationScreen()),
   ];
 }
