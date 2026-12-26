@@ -224,68 +224,6 @@ class ProfileScreen extends StatelessWidget {
           ),
         ),
       ),
-      bottomNavigationBar: _bottomNavigation(context),
-    );
-  }
-
-  Widget _bottomNavigation(BuildContext context) {
-    return Container(
-      height: 75,
-      decoration: const BoxDecoration(
-        color: Color(0xFF100B24),
-        border: Border(top: BorderSide(color: Color(0xFF292044))),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _navItem(context, Icons.home_rounded, 'Home', 0, '/home'),
-          _navItem(context, Icons.explore_rounded, 'Explore', 1, '/explore'),
-          GestureDetector(
-            onTap: () => Navigator.pushReplacementNamed(context, '/go-live'),
-            child: Container(
-              height: 53,
-              width: 53,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(colors: [pink, purple, blue]),
-                boxShadow: [
-                  BoxShadow(color: purple, blurRadius: 15),
-                ],
-              ),
-              child: const Icon(Icons.videocam_rounded,
-                  color: Colors.white, size: 28),
-            ),
-          ),
-          _navItem(context, Icons.wallet_rounded, 'Wallet', 3, '/wallet'),
-          _navItem(context, Icons.person_rounded, 'Profile', 4, '/profile'),
-        ],
-      ),
-    );
-  }
-
-  Widget _navItem(BuildContext context, IconData icon, String label,
-      int index, String route) {
-    final selected = index == 4;
-    return GestureDetector(
-      onTap: () => Navigator.pushReplacementNamed(context, route),
-      child: SizedBox(
-        width: 65,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: selected ? pink : muted, size: 23),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: TextStyle(
-                color: selected ? pink : muted,
-                fontSize: 10,
-                fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -341,11 +279,18 @@ class _ActionButton extends StatelessWidget {
           children: [
             Icon(icon, color: Colors.white, size: 17),
             const SizedBox(width: 7),
-            Text(title,
+            Flexible(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12)),
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
+              ),
+            ),
           ],
         ),
       ),

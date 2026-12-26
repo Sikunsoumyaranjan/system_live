@@ -15,10 +15,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   static const Color blue = Color(0xFF00CFFF);
   static const Color muted = Color(0xFFAAA6C5);
 
-  // Content tabs and bottom navigation have separate indexes.
   int selectedTab = 0;
   int selectedCategory = 0;
-  final int selectedNavIndex = 1;
 
   final TextEditingController searchController = TextEditingController();
 
@@ -142,15 +140,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
     super.dispose();
   }
 
-  // ==========================================
-  // PAGE NAVIGATION
-  // ==========================================
-
-  void _openPage(String route) {
-    if (route == '/explore') return;
-    Navigator.pushReplacementNamed(context, route);
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -171,7 +160,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: _bottomNavigation(),
     );
   }
 
@@ -969,136 +957,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
         content: Text(message),
         backgroundColor: purple,
         behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
-  // ==========================================
-  // SYSTEM LIVE BOTTOM NAVIGATION
-  // ==========================================
-
-  Widget _bottomNavigation() {
-    return SafeArea(
-      top: false,
-      child: Container(
-        height: 72,
-        decoration: BoxDecoration(
-          color: const Color(0xFF100B24),
-          border: Border(
-            top: BorderSide(color: purple.withOpacity(.35)),
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _navItem(
-              Icons.home_rounded,
-              'Home',
-              0,
-              '/home',
-            ),
-            _navItem(
-              Icons.explore_rounded,
-              'Explore',
-              1,
-              '/explore',
-            ),
-
-            // Raised central Go Live button
-            GestureDetector(
-              onTap: () => _openPage('/go-live'),
-              child: Transform.translate(
-                offset: const Offset(0, -9),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: const LinearGradient(
-                          colors: [pink, purple, blue],
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: pink.withOpacity(.45),
-                            blurRadius: 15,
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.videocam_rounded,
-                        color: Colors.white,
-                        size: 27,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    const Text(
-                      'Go Live',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            _navItem(
-              Icons.account_balance_wallet_rounded,
-              'Wallet',
-              3,
-              '/wallet',
-            ),
-            _navItem(
-              Icons.person_rounded,
-              'Profile',
-              4,
-              '/profile',
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _navItem(
-      IconData icon,
-      String label,
-      int index,
-      String route,
-      ) {
-    final selected = selectedNavIndex == index;
-
-    return GestureDetector(
-      onTap: () => _openPage(route),
-      child: SizedBox(
-        width: 62,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 21,
-              color: selected ? pink : muted,
-            ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 9,
-                color: selected ? pink : muted,
-                fontWeight:
-                selected ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

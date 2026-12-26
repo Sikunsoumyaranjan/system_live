@@ -11,12 +11,10 @@ class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
 
   @override
-  State<MainNavigationScreen> createState() =>
-      _MainNavigationScreenState();
+  State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
 
-class _MainNavigationScreenState
-    extends State<MainNavigationScreen> {
+class _MainNavigationScreenState extends State<MainNavigationScreen> {
   static const Color bg = Color(0xFF070619);
   static const Color card = Color(0xFF100B24);
   static const Color pink = Color(0xFFFF27C8);
@@ -32,7 +30,7 @@ class _MainNavigationScreenState
     super.initState();
 
     screens = [
-      const HomeScreen(),
+      HomeScreen(onOpenProfile: () => changeTab(4)),
       const ExploreScreen(),
       const GoLiveScreen(),
       const PlaceholderScreen(title: 'Messages'),
@@ -51,10 +49,7 @@ class _MainNavigationScreenState
     return Scaffold(
       backgroundColor: bg,
 
-      body: IndexedStack(
-        index: selectedIndex,
-        children: screens,
-      ),
+      body: IndexedStack(index: selectedIndex, children: screens),
 
       bottomNavigationBar: SafeArea(
         top: false,
@@ -62,20 +57,25 @@ class _MainNavigationScreenState
           height: 68,
           decoration: BoxDecoration(
             color: card,
-            border: Border(
-              top: BorderSide(
-                color: purple.withOpacity(0.35),
-              ),
-            ),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            border: Border.all(color: purple.withValues(alpha: .28)),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _navItem(Icons.home_rounded, 'Home', 0),
-              _navItem(Icons.explore_rounded, 'Explore', 1),
-              _goLiveButton(),
-              _navItem(Icons.message_rounded, 'Messages', 3),
-              _navItem(Icons.person_rounded, 'Profile', 4),
+              Expanded(child: _navItem(Icons.home_rounded, 'Home', 0)),
+              Expanded(child: _navItem(Icons.explore_outlined, 'Explore', 1)),
+              Expanded(child: _goLiveButton()),
+              Expanded(
+                child: _navItem(
+                  Icons.chat_bubble_outline_rounded,
+                  'Messages',
+                  3,
+                ),
+              ),
+              Expanded(
+                child: _navItem(Icons.person_outline_rounded, 'Profile', 4),
+              ),
             ],
           ),
         ),
@@ -83,64 +83,67 @@ class _MainNavigationScreenState
     );
   }
 
-  Widget _navItem(
-      IconData icon,
-      String label,
-      int index,
-      ) {
+  Widget _navItem(IconData icon, String label, int index) {
     final selected = selectedIndex == index;
 
     return GestureDetector(
       onTap: () => changeTab(index),
       behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: 65,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, color: selected ? pink : muted, size: 23),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: TextStyle(
               color: selected ? pink : muted,
-              size: 23,
+              fontSize: 10,
+              fontWeight: selected ? FontWeight.bold : FontWeight.normal,
             ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: TextStyle(
-                color: selected ? pink : muted,
-                fontSize: 10,
-                fontWeight:
-                selected ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _goLiveButton() {
-    return GestureDetector(
-      onTap: () => changeTab(2),
-      child: Container(
-        width: 49,
-        height: 49,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: const LinearGradient(
-            colors: [pink, purple],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: pink.withOpacity(0.35),
-              blurRadius: 14,
+    return Semantics(
+      button: true,
+      selected: selectedIndex == 2,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => changeTab(2),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 43,
+              height: 43,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(colors: [pink, purple]),
+                border: Border.all(color: const Color(0xFFD88AFF)),
+                boxShadow: [
+                  BoxShadow(color: pink.withValues(alpha: .40), blurRadius: 10),
+                ],
+              ),
+              child: const Icon(
+                Icons.videocam_rounded,
+                color: Colors.white,
+                size: 23,
+              ),
+            ),
+            const SizedBox(height: 2),
+            const Text(
+              'Go Live',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ],
-        ),
-        child: const Icon(
-          Icons.videocam_rounded,
-          color: Colors.white,
-          size: 26,
         ),
       ),
     );
@@ -150,10 +153,7 @@ class _MainNavigationScreenState
 class PlaceholderScreen extends StatelessWidget {
   final String title;
 
-  const PlaceholderScreen({
-    super.key,
-    required this.title,
-  });
+  const PlaceholderScreen({super.key, required this.title});
 
   @override
   Widget build(BuildContext context) {
@@ -162,10 +162,7 @@ class PlaceholderScreen extends StatelessWidget {
       body: Center(
         child: Text(
           title,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 22,
-          ),
+          style: const TextStyle(color: Colors.white, fontSize: 22),
         ),
       ),
     );

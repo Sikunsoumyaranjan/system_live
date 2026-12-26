@@ -356,63 +356,6 @@ class _GoLiveScreenState extends State<GoLiveScreen> {
           ),
         ),
       ),
-      bottomNavigationBar: _bottomNavigation(),
-    );
-  }
-
-  Widget _bottomNavigation() {
-    return Container(
-      height: 75,
-      decoration: const BoxDecoration(
-        color: Color(0xFF100B24),
-        border: Border(top: BorderSide(color: Color(0xFF292044))),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _navItem(Icons.home_rounded, 'Home', '/home'),
-          _navItem(Icons.explore_rounded, 'Explore', '/explore'),
-          GestureDetector(
-            onTap: () {},
-            child: Container(
-              height: 53,
-              width: 53,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(colors: [pink, purple, blue]),
-                boxShadow: [BoxShadow(color: purple, blurRadius: 15)],
-              ),
-              child: const Icon(
-                Icons.videocam_rounded,
-                color: Colors.white,
-                size: 28,
-              ),
-            ),
-          ),
-          _navItem(Icons.wallet_rounded, 'Wallet', '/wallet'),
-          _navItem(Icons.person_rounded, 'Profile', '/profile'),
-        ],
-      ),
-    );
-  }
-
-  Widget _navItem(IconData icon, String label, String route) {
-    return GestureDetector(
-      onTap: () => Navigator.pushReplacementNamed(context, route),
-      child: SizedBox(
-        width: 65,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: muted, size: 23),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: const TextStyle(color: muted, fontSize: 10),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -460,13 +403,11 @@ class _SettingTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF17132F),
-        borderRadius: BorderRadius.circular(15),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
       child: SwitchListTile(
+        tileColor: const Color(0xFF17132F),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
         value: value,
         onChanged: onChanged,
         activeColor: const Color(0xFFFF27C8),

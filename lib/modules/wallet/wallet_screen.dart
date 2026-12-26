@@ -3,17 +3,14 @@ import 'package:flutter/material.dart';
 class WalletScreen extends StatelessWidget {
   const WalletScreen({super.key});
 
+  static const previewBalance = '2,450';
+
   static const Color bg = Color(0xFF070619);
   static const Color surface = Color(0xFF17132F);
   static const Color pink = Color(0xFFFF27C8);
   static const Color purple = Color(0xFF9B25FF);
   static const Color blue = Color(0xFF00CFFF);
   static const Color muted = Color(0xFFAAA6C5);
-
-  void _openPage(BuildContext context, String route) {
-    if (route == '/wallet') return;
-    Navigator.pushReplacementNamed(context, route);
-  }
 
   void _message(BuildContext context, String message) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -163,7 +160,6 @@ class WalletScreen extends StatelessWidget {
           ),
         ),
       ),
-      bottomNavigationBar: _bottomNavigation(context),
     );
   }
 
@@ -210,7 +206,7 @@ class WalletScreen extends StatelessWidget {
                   color: Color(0xFFFFD34E), size: 34),
               SizedBox(width: 10),
               Text(
-                '2,450',
+                previewBalance,
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 36,
@@ -464,119 +460,6 @@ class WalletScreen extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  // ==========================================
-  // BOTTOM NAVIGATION
-  // ==========================================
-
-  Widget _bottomNavigation(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Container(
-        height: 72,
-        decoration: BoxDecoration(
-          color: const Color(0xFF100B24),
-          border: Border(
-            top: BorderSide(color: purple.withOpacity(.35)),
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _navItem(context, Icons.home_rounded, 'Home', 0, '/home'),
-            _navItem(context, Icons.explore_rounded, 'Explore', 1, '/explore'),
-
-            GestureDetector(
-              onTap: () => _openPage(context, '/go-live'),
-              child: Transform.translate(
-                offset: const Offset(0, -9),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: const LinearGradient(
-                          colors: [pink, purple, blue],
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: pink.withOpacity(.45),
-                            blurRadius: 15,
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.videocam_rounded,
-                        color: Colors.white,
-                        size: 27,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    const Text(
-                      'Go Live',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            _navItem(
-              context,
-              Icons.account_balance_wallet_rounded,
-              'Wallet',
-              3,
-              '/wallet',
-            ),
-            _navItem(context, Icons.person_rounded, 'Profile', 4, '/profile'),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _navItem(
-      BuildContext context,
-      IconData icon,
-      String label,
-      int index,
-      String route,
-      ) {
-    final selected = index == 3;
-
-    return GestureDetector(
-      onTap: () => _openPage(context, route),
-      child: SizedBox(
-        width: 62,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 21,
-              color: selected ? pink : muted,
-            ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 9,
-                color: selected ? pink : muted,
-                fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

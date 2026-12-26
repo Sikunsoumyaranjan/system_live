@@ -1,720 +1,824 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:system_live/modules/explore/explore_screen.dart';
-import 'package:system_live/utils/responsive.dart';
+import 'package:system_live/modules/wallet/wallet_screen.dart';
 import 'package:system_live/services/api_services.dart';
+import 'package:system_live/utils/responsive.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, required this.onOpenProfile});
+
+  final VoidCallback onOpenProfile;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const Color bg = Color(0xFF070619);
-  static const Color card = Color(0xFF17132F);
-  static const Color purple = Color(0xFF9B25FF);
-  static const Color pink = Color(0xFFFF27C8);
-  static const Color blue = Color(0xFF00CFFF);
-  static const Color red = Color(0xFFFF1744);
-  static const Color muted = Color(0xFFB9B4D0);
+  static const _background = Color(0xFF070617);
+  static const _surface = Color(0xFF18152E);
+  static const _purple = Color(0xFFAA3DFA);
+  static const _pink = Color(0xFFFF60DF);
+  static const _muted = Color(0xFFBFB6D5);
+  static const _live = Color(0xFFF51D52);
+  static const _gutter = 18.0;
 
-  int selectedTab = 0;
-  int selectedCategory = 0;
-  int selectedFilter = 0;
-  int currentBanner = 0;
-
-  bool isLoading = true;
-  bool isBannerDragging = false;
-
-  String? errorMessage;
-
-  late final PageController bannerController;
-  Timer? bannerTimer;
-
-  List<Map<String, dynamic>> banners = [];
-  List<Map<String, dynamic>> categories = [];
-  List<Map<String, dynamic>> creators = [];
-  List<Map<String, dynamic>> liveRooms = [];
-
-  final List<Widget> _pages = const [
-    _HomeContentPlaceholder(),
-    ExploreScreen(),
-    _SimpleTabPage(
-      title: 'Messages',
-      icon: Icons.chat_bubble_outline_rounded,
+  static const _filters = [
+    (label: 'For You', icon: Icons.home_rounded, color: _pink),
+    (label: 'Live', icon: Icons.podcasts_rounded, color: Color(0xFFC66AFF)),
+    (label: 'Following', icon: Icons.favorite_border_rounded, color: _pink),
+    (
+      label: 'Trending',
+      icon: Icons.local_fire_department_rounded,
+      color: Color(0xFFFFA34A),
     ),
-    _SimpleTabPage(
-      title: 'Profile',
-      icon: Icons.person_outline_rounded,
+    (label: 'New', icon: Icons.auto_awesome_rounded, color: _pink),
+    (
+      label: 'Events',
+      icon: Icons.event_available_rounded,
+      color: Color(0xFFCE6AFF),
     ),
   ];
 
-  final List<String> fallbackBanners = [
-    'assets/creators/banner_01.png',
-    'assets/creators/banner_02.png',
-    'assets/creators/banner_03.png',
-    'assets/creators/banner_04.png',
-    'assets/creators/banner_05.png',
-    'assets/creators/banner_06.png',
-  ];
-
-  final List<String> filters = [
-    'For You',
-    'Live',
-    'Following',
-    'Trending',
-    'New',
-    'Events',
-  ];
-
-  final List<Map<String, dynamic>> fallbackCategories = [
-    {'name': 'All', 'icon': 'apps'},
+  static const _sampleCategories = [
     {'name': 'Music', 'icon': 'music'},
-    {'name': 'Dance', 'icon': 'dance'},
     {'name': 'Chat', 'icon': 'chat'},
-    {'name': 'Gaming', 'icon': 'gamepad'},
-    {'name': 'Party', 'icon': 'party'},
-    {'name': 'Singing', 'icon': 'mic'},
-    {'name': 'Beauty', 'icon': 'sparkles'},
-    {'name': 'Comedy', 'icon': 'laugh'},
-    {'name': 'Sports', 'icon': 'trophy'},
+    {'name': 'Dance', 'icon': 'dance'},
+    {'name': 'Gaming', 'icon': 'gaming'},
+    {'name': 'Talent', 'icon': 'talent'},
   ];
 
-  final List<Color> categoryColors = const [
-    Color(0xFFFF27C8),
-    Color(0xFF9B25FF),
-    Color(0xFF00CFFF),
-    Color(0xFFFF9D32),
-    Color(0xFF36E0A1),
-    Color(0xFFFF4D78),
-    Color(0xFFFFD34E),
-    Color(0xFF5C8DFF),
-    Color(0xFFFF6B9D),
-    Color(0xFF26D9C1),
+  static const _categoryColors = [
+    Color(0xFFC34EFF),
+    Color(0xFF63C7FF),
+    Color(0xFFFF65CF),
+    Color(0xFF58A6FF),
+    Color(0xFFFFBF53),
   ];
 
-  final List<Map<String, dynamic>> fallbackCreators = [
+  static const _sampleCreators = [
     {
-      'name': 'Pooja',
-      'image': 'assets/creators/host_pooja.jpg',
-      'followers': '12.5K'
+      'name': 'Riya_07',
+      'image': 'assets/creators/creator_04.jpg',
+      'viewers': 12400,
+      'is_live': true,
     },
     {
-      'name': 'Riya',
-      'image': 'assets/creators/host_riya.jpg',
-      'followers': '8.2K'
+      'name': 'NehaLive',
+      'image': 'assets/creators/creator_07.jpg',
+      'viewers': 8900,
     },
     {
-      'name': 'Aisha',
-      'image': 'assets/creators/host_aisha.jpg',
-      'followers': '15K'
+      'name': 'Pooja_24',
+      'image': 'assets/creators/creator_02.jpg',
+      'viewers': 6700,
     },
     {
-      'name': 'Neha',
-      'image': 'assets/creators/host_neha.jpg',
-      'followers': '6.8K'
+      'name': 'Sara_Official',
+      'image': 'assets/creators/creator_06.jpg',
+      'viewers': 5100,
+    },
+    {
+      'name': 'Kirti_Live',
+      'image': 'assets/creators/creator_09.jpg',
+      'viewers': 4300,
     },
   ];
 
-  final List<Map<String, dynamic>> fallbackRooms = [
+  static const _sampleFeature = {
+    'host_name': 'Ananya_Live',
+    'title': 'Music • Chat • Q&A',
+    'image': 'assets/creators/banner_creator.jpg',
+    'host_image': 'assets/creators/creator_07.jpg',
+    'viewers': 8600,
+    'host_verified': true,
+  };
+
+  static const _sampleBanners = [
+    {'image': 'assets/creators/banner_01.png'},
+    {'image': 'assets/creators/banner_02.png'},
+  ];
+
+  static const _sampleRooms = [
     {
-      'name': 'Pooja Sharma',
+      'name': 'Pooja_24',
       'title': 'Bollywood music night',
-      'image': 'assets/creators/host_pooja.jpg',
-      'viewers': 2400,
+      'image': 'assets/creators/creator_02.jpg',
+      'viewers': 4200,
       'category': 'Music',
     },
     {
-      'name': 'Riya Singh',
-      'title': 'Let us talk ❤️',
-      'image': 'assets/creators/host_riya.jpg',
-      'viewers': 1800,
+      'name': 'Riya_07',
+      'title': 'Let’s chat',
+      'image': 'assets/creators/creator_04.jpg',
+      'viewers': 3700,
       'category': 'Chat',
     },
     {
-      'name': 'Aisha Khan',
+      'name': 'NehaLive',
       'title': 'Dance with me',
-      'image': 'assets/creators/host_aisha.jpg',
+      'image': 'assets/creators/creator_07.jpg',
       'viewers': 3200,
       'category': 'Dance',
     },
     {
-      'name': 'Neha Das',
+      'name': 'Kirti_Live',
       'title': 'Gaming and fun',
-      'image': 'assets/creators/host_neha.jpg',
+      'image': 'assets/creators/creator_09.jpg',
       'viewers': 950,
       'category': 'Gaming',
     },
   ];
 
+  final _searchController = TextEditingController();
+  final _bannerController = PageController();
+  Timer? _bannerTimer;
+  var _bannerIndex = 0;
+  var _filter = 0;
+  var _query = '';
+  String? _category;
+  var _loading = false;
+  var _showingPreview = true;
+  var _loadFailed = false;
+  var _draggingBanner = false;
+
+  List<Map<String, dynamic>> _banners = _sampleBanners;
+  List<Map<String, dynamic>> _categories = _sampleCategories;
+  List<Map<String, dynamic>> _creators = _sampleCreators;
+  List<Map<String, dynamic>> _rooms = _sampleRooms;
+
+  Map<String, dynamic>? get _featuredRoom =>
+      _showingPreview ? _sampleFeature : _rooms.firstOrNull;
+
+  int get _bannerCount => _banners.length + (_featuredRoom == null ? 0 : 1);
+
   @override
   void initState() {
     super.initState();
-
-    bannerController = PageController();
-
-    loadHomeData();
-
-    bannerTimer = Timer.periodic(
-      const Duration(seconds: 4),
-          (_) {
-        if (!mounted ||
-            !bannerController.hasClients ||
-            isBannerDragging) {
-          return;
-        }
-
-        final count = banners.isNotEmpty
-            ? banners.length
-            : fallbackBanners.length;
-
-        if (count <= 1) return;
-
-        final next = (currentBanner + 1) % count;
-
-        bannerController.animateToPage(
-          next,
-          duration: const Duration(milliseconds: 600),
-          curve: Curves.easeInOut,
-        );
-      },
-    );
+    _loadHomeData();
+    _bannerTimer = Timer.periodic(const Duration(seconds: 8), (_) {
+      if (!_bannerController.hasClients ||
+          _draggingBanner ||
+          _bannerCount < 2) {
+        return;
+      }
+      _bannerController.animateToPage(
+        (_bannerIndex + 1) % _bannerCount,
+        duration: const Duration(milliseconds: 450),
+        curve: Curves.easeInOut,
+      );
+    });
   }
 
   @override
   void dispose() {
-    bannerTimer?.cancel();
-    bannerController.dispose();
+    _bannerTimer?.cancel();
+    _bannerController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> loadHomeData() async {
-    if (!mounted) return;
-
-    setState(() {
-      isLoading = true;
-      errorMessage = null;
-    });
-
+  Future<void> _loadHomeData() async {
+    if (_loading) return;
+    setState(() => _loading = true);
     try {
       final response = await ApiService.getHome();
-
-      final dynamic data = response['data'];
-
-      if (data is! Map) {
-        throw Exception('Invalid home API response');
-      }
-
-      final newBanners = _toMapList(data['banners']);
-      final newCategories = _toMapList(data['categories']);
-      final newCreators = _toMapList(data['trendingCreators']);
-      final newRooms = _toMapList(data['liveRooms']);
-
+      final data = response['data'];
+      if (data is! Map) throw const FormatException('Invalid Home response');
       if (!mounted) return;
 
+      final categories = _items(data['categories']);
+      if (_bannerController.hasClients) _bannerController.jumpToPage(0);
       setState(() {
-        banners = newBanners;
-        categories = newCategories.isNotEmpty
-            ? newCategories
-            : fallbackCategories;
-        creators = newCreators;
-        liveRooms = newRooms;
-        isLoading = false;
-        currentBanner = 0;
-        selectedCategory = 0;
+        _banners = _items(data['banners'])
+            .where((banner) => _imageSource(banner).isNotEmpty)
+            .toList();
+        _categories = categories.isEmpty ? _sampleCategories : categories;
+        if (!_categories.any((item) => item['name'] == _category)) {
+          _category = null;
+        }
+        _creators = _items(data['trendingCreators']);
+        _rooms = _items(data['liveRooms']);
+        _bannerIndex = 0;
+        _showingPreview = false;
+        _loadFailed = false;
+        _loading = false;
       });
-
-      if (bannerController.hasClients) {
-        bannerController.jumpToPage(0);
-      }
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-
       setState(() {
-        isLoading = false;
-        errorMessage = e.toString();
+        _loadFailed = true;
+        _loading = false;
       });
     }
   }
 
-  List<Map<String, dynamic>> _toMapList(dynamic value) {
-    if (value is! List) return [];
-
-    return value
-        .whereType<Map>()
-        .map((item) => Map<String, dynamic>.from(item))
-        .toList();
-  }
+  List<Map<String, dynamic>> _items(dynamic value) => value is List
+      ? value.whereType<Map>().map(Map<String, dynamic>.from).toList()
+      : [];
 
   String _text(dynamic value, [String fallback = '']) {
-    if (value == null) return fallback;
-
-    final result = value.toString().trim();
-
-    return result.isEmpty ? fallback : result;
+    final text = value?.toString().trim() ?? '';
+    return text.isEmpty ? fallback : text;
   }
 
-  String _formatViewers(dynamic value) {
-    final number = int.tryParse(value?.toString() ?? '') ?? 0;
+  String _imageSource(Map<String, dynamic> item) => _text(
+    item['image_url'] ??
+        item['thumbnail_url'] ??
+        item['profile_image'] ??
+        item['image'] ??
+        item['host_image'],
+  );
 
-    if (number >= 1000000) {
-      return '${(number / 1000000).toStringAsFixed(1)}M';
-    }
+  String _roomHost(Map<String, dynamic> room) =>
+      _text(room['host_name'] ?? room['name'], 'Creator');
 
-    if (number >= 1000) {
-      return '${(number / 1000).toStringAsFixed(1)}K';
-    }
+  int _viewerCount(Map<String, dynamic> item) =>
+      int.tryParse(_text(item['viewer_count'] ?? item['viewers'])) ?? 0;
 
-    return number.toString();
+  String _compactCount(int count) {
+    if (count >= 1000000) return '${(count / 1000000).toStringAsFixed(1)}M';
+    if (count >= 1000) return '${(count / 1000).toStringAsFixed(1)}K';
+    return '$count';
   }
 
-  String _imageSource(Map<String, dynamic> item) {
-    return _text(
-      item['image_url'] ??
-          item['profile_image'] ??
-          item['thumbnail_url'] ??
-          item['host_image'] ??
-          item['image'],
-    );
+  bool _matchesQuery(Iterable<dynamic> fields) =>
+      _query.isEmpty ||
+      fields.any((value) => _text(value).toLowerCase().contains(_query));
+
+  List<Map<String, dynamic>> get _visibleRooms {
+    final rooms = _rooms.where((room) {
+      final category = _text(room['category']);
+      if (_category != null &&
+          category.isNotEmpty &&
+          category.toLowerCase() != _category!.toLowerCase()) {
+        return false;
+      }
+      if (_filter == 2 && room['is_following'] != true) return false;
+      if (_filter == 5 && room['is_event'] != true) return false;
+      return _matchesQuery([_roomHost(room), room['title'], category]);
+    }).toList();
+
+    if (_filter == 3) {
+      rooms.sort((a, b) => _viewerCount(b).compareTo(_viewerCount(a)));
+    }
+    if (_filter == 4) {
+      rooms.sort(
+        (a, b) => (int.tryParse(_text(b['id'])) ?? 0).compareTo(
+          int.tryParse(_text(a['id'])) ?? 0,
+        ),
+      );
+    }
+    return rooms;
   }
 
   Widget _image(String source, {BoxFit fit = BoxFit.cover}) {
-    if (source.startsWith('http://') ||
-        source.startsWith('https://')) {
+    Widget fallback() => const ColoredBox(
+      color: _surface,
+      child: Center(child: Icon(Icons.person_rounded, color: _muted)),
+    );
+
+    if (source.startsWith('http://') || source.startsWith('https://')) {
       return Image.network(
         source,
         fit: fit,
-        errorBuilder: (_, __, ___) => _imageFallback(),
+        errorBuilder: (_, _, _) => fallback(),
       );
     }
-
     if (source.startsWith('assets/')) {
       return Image.asset(
         source,
         fit: fit,
-        errorBuilder: (_, __, ___) => _imageFallback(),
+        errorBuilder: (_, _, _) => fallback(),
       );
     }
-
-    return _imageFallback();
+    return fallback();
   }
-
-  Widget _imageFallback() {
-    return Container(
-      color: card,
-      alignment: Alignment.center,
-      child: Icon(
-        Icons.person_rounded,
-        color: muted,
-        size: 35,
-      ),
-    );
-  }
-
-  IconData _categoryIcon(String value) {
-    switch (value.toLowerCase()) {
-      case 'music':
-        return Icons.music_note_rounded;
-      case 'dance':
-        return Icons.sensors_rounded;
-      case 'chat':
-        return Icons.chat_bubble_rounded;
-      case 'gaming':
-      case 'gamepad':
-        return Icons.sports_esports_rounded;
-      case 'party':
-        return Icons.celebration_rounded;
-      case 'singing':
-      case 'mic':
-        return Icons.mic_rounded;
-      case 'beauty':
-      case 'sparkles':
-        return Icons.face_retouching_natural;
-      case 'comedy':
-      case 'laugh':
-        return Icons.mood_rounded;
-      case 'sports':
-      case 'trophy':
-        return Icons.sports_soccer_rounded;
-      default:
-        return Icons.grid_view_rounded;
-    }
-  }
-
-  // MAIN APP SHELL: ONE FIXED BOTTOM NAVIGATION BAR
 
   @override
   Widget build(BuildContext context) {
-    final s = Responsive.scale(context);
+    final rooms = _visibleRooms;
+    final creators = _creators
+        .where(
+          (creator) => _matchesQuery([creator['full_name'], creator['name']]),
+        )
+        .toList();
+    final categories = _categories
+        .where((category) => _matchesQuery([category['name']]))
+        .toList();
 
     return Scaffold(
-      backgroundColor: bg,
+      backgroundColor: _background,
       body: SafeArea(
         bottom: false,
-        child: IndexedStack(
-          index: selectedTab,
-          children: [
-            _buildHomePage(context),
-            const ExploreScreen(),
-            const _SimpleTabPage(
-              title: 'Messages',
-              icon: Icons.chat_bubble_outline_rounded,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 780),
+            child: RefreshIndicator(
+              onRefresh: _loadHomeData,
+              color: _pink,
+              backgroundColor: _surface,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(_gutter, 4, _gutter, 18),
+                children: [
+                  _header(),
+                  const SizedBox(height: 8),
+                  _searchBar(),
+                  const SizedBox(height: 9),
+                  _filterRow(),
+                  const SizedBox(height: 10),
+                  if (_query.isEmpty && _bannerCount > 0) _hero(),
+                  if (creators.isNotEmpty) _creatorSection(creators),
+                  if (categories.isNotEmpty) _categorySection(categories),
+                  _roomSection(rooms),
+                  if (_loadFailed)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _showingPreview
+                                ? 'Showing preview content. Live data is unavailable.'
+                                : 'Couldn’t refresh live data.',
+                            style: const TextStyle(color: _muted, fontSize: 11),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _loadHomeData,
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
             ),
-            const _SimpleTabPage(
-              title: 'Profile',
-              icon: Icons.person_outline_rounded,
-            ),
-          ],
+          ),
         ),
       ),
-      bottomNavigationBar: _bottomNavigation(context),
     );
   }
 
-  Widget _buildHomePage(BuildContext context) {
-    final s = Responsive.scale(context);
-
-    return Column(
+  Widget _header() {
+    return Row(
       children: [
-        _topHeader(context),
-        _searchBar(context),
-        _filterTabs(context),
         Expanded(
-          child: RefreshIndicator(
-            color: pink,
-            backgroundColor: card,
-            onRefresh: loadHomeData,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.only(bottom: 18 * s),
-              children: [
-                _heroBanner(context),
-                if (isLoading)
-                  const LinearProgressIndicator(
-                    color: pink,
-                    backgroundColor: card,
-                    minHeight: 2,
+          child: Row(
+            children: [
+              Image.asset(
+                'assets/creators/system_live_logo.png',
+                width: 36,
+                height: 38,
+              ),
+              const SizedBox(width: 5),
+              const Flexible(
+                child: Text(
+                  'SYSTEM\nLIVE',
+                  maxLines: 2,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    height: 1,
+                    letterSpacing: 1,
+                    fontWeight: FontWeight.w900,
                   ),
-                if (errorMessage != null) _errorWidget(context),
-                _trendingCreators(context),
-                _categoriesSection(context),
-                _liveRooms(context),
-              ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Tooltip(
+          message: 'Open Wallet',
+          child: Material(
+            color: const Color(0xFF181029),
+            shape: const StadiumBorder(
+              side: BorderSide(color: Color(0xFF533574)),
             ),
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: () => _openWallet(),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(7, 4, 5, 4),
+                child: Row(
+                  children: const [
+                    Icon(
+                      Icons.monetization_on_rounded,
+                      size: 20,
+                      color: Color(0xFFFFC452),
+                    ),
+                    SizedBox(width: 4),
+                    Text(
+                      WalletScreen.previewBalance,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(width: 5),
+                    Icon(Icons.add_circle_rounded, size: 19, color: _purple),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Notifications',
+          onPressed: () => _showList('Notifications', const [
+            ListTile(title: Text('No notifications yet')),
+          ]),
+          icon: const Icon(Icons.notifications_none_rounded),
+          color: Colors.white,
+        ),
+        IconButton(
+          tooltip: 'Open Profile',
+          onPressed: widget.onOpenProfile,
+          style: IconButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(36, 42),
+          ),
+          icon: CircleAvatar(
+            radius: 14,
+            backgroundColor: _surface,
+            child: const Icon(Icons.person_rounded, color: _muted, size: 18),
           ),
         ),
       ],
     );
   }
 
-  Widget _topHeader(BuildContext context) {
-    final s = Responsive.scale(context);
+  void _openWallet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: _background,
+      builder: (context) =>
+          const FractionallySizedBox(heightFactor: .9, child: WalletScreen()),
+    );
+  }
 
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: 16 * s,
-        vertical: 10 * s,
-      ),
-      child: Row(
-        children: [
-          Image.asset(
-            'assets/creators/system_live_logo.png',
-            width: 49 * s,
-            height: 49 * s,
-            fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => Icon(
-              Icons.play_circle_fill_rounded,
-              color: pink,
-              size: 43 * s,
-            ),
-          ),
-          SizedBox(width: 8 * s),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: RichText(
-                    text: TextSpan(
-                      children: [
-                        TextSpan(
-                          text: 'SYSTEM ',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 19 * s,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1 * s,
-                          ),
-                        ),
-                        TextSpan(
-                          text: 'LIVE',
-                          style: TextStyle(
-                            color: pink,
-                            fontSize: 19 * s,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1 * s,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                SizedBox(height: 3 * s),
-                Text(
-                  'YOUR STAGE. YOUR WORLD.',
-                  style: TextStyle(
-                    color: muted,
-                    fontSize: 8 * s,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.2 * s,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(width: 7 * s),
-          _walletButton(context),
-          SizedBox(width: 8 * s),
-          _iconButton(context, Icons.notifications_none_rounded),
-        ],
+  Widget _searchBar() {
+    return TextField(
+      controller: _searchController,
+      onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
+      textInputAction: TextInputAction.search,
+      style: const TextStyle(color: Colors.white, fontSize: 13),
+      decoration: InputDecoration(
+        isDense: true,
+        filled: true,
+        fillColor: const Color(0xFF242039),
+        contentPadding: const EdgeInsets.symmetric(
+          vertical: 10,
+          horizontal: 12,
+        ),
+        prefixIcon: const Icon(Icons.search_rounded, size: 19, color: _muted),
+        prefixIconConstraints: const BoxConstraints(minWidth: 38),
+        suffixIcon: _query.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Clear search',
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() => _query = '');
+                },
+                icon: const Icon(Icons.close_rounded, size: 17),
+              ),
+        suffixIconConstraints: const BoxConstraints(
+          minWidth: 36,
+          minHeight: 36,
+        ),
+        hintText: 'Search creators, live streams, or categories',
+        hintStyle: const TextStyle(color: _muted, fontSize: 12),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(24),
+          borderSide: const BorderSide(color: Color(0xFF4A366A)),
+        ),
       ),
     );
   }
 
-  Widget _walletButton(BuildContext context) {
-    final s = Responsive.scale(context);
+  Widget _filterRow() {
+    return _tileRow(
+      count: _filters.length,
+      height: 50,
+      itemBuilder: (index) {
+        final filter = _filters[index];
+        return _shortcut(
+          label: filter.label,
+          icon: filter.icon,
+          color: filter.color,
+          selected: _filter == index,
+          onTap: () => setState(() {
+            _filter = index;
+            _category = null;
+          }),
+        );
+      },
+    );
+  }
 
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: 9 * s,
-        vertical: 9 * s,
+  Widget _tileRow({
+    required int count,
+    required double height,
+    required Widget Function(int) itemBuilder,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 6.0;
+        final width = math.max(48.0, (constraints.maxWidth - 5 * gap) / 6);
+        final textGrowth = math.max(
+          0.0,
+          MediaQuery.textScalerOf(context).scale(10) - 10,
+        );
+        return SizedBox(
+          height: height + textGrowth * 2,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: count,
+            separatorBuilder: (_, _) => const SizedBox(width: gap),
+            itemBuilder: (_, index) =>
+                SizedBox(width: width, child: itemBuilder(index)),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _shortcut({
+    required String label,
+    required IconData icon,
+    required Color color,
+    required bool selected,
+    bool colorful = false,
+    required VoidCallback onTap,
+  }) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(11),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          decoration: BoxDecoration(
+            color: _surface,
+            borderRadius: BorderRadius.circular(11),
+            gradient: colorful || selected
+                ? LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color.alphaBlend(
+                        color.withValues(alpha: selected ? .42 : .30),
+                        _surface,
+                      ),
+                      _surface,
+                    ],
+                  )
+                : null,
+            border: Border.all(
+              color: color.withValues(
+                alpha: selected
+                    ? .95
+                    : colorful
+                    ? .45
+                    : .12,
+              ),
+            ),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: color.withValues(alpha: .32),
+                      blurRadius: 9,
+                    ),
+                  ]
+                : null,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
+    );
+  }
+
+  Widget _hero() {
+    final featuredRoom = _featuredRoom;
+    final count = _bannerCount;
+
+    return Column(
+      children: [
+        AspectRatio(
+          aspectRatio: 2.55,
+          child: Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(15),
+              color: _surface,
+              border: Border.all(color: const Color(0xFF643581)),
+            ),
+            child: NotificationListener<UserScrollNotification>(
+              onNotification: (notification) {
+                _draggingBanner =
+                    notification.direction != ScrollDirection.idle;
+                return false;
+              },
+              child: PageView.builder(
+                controller: _bannerController,
+                itemCount: count,
+                onPageChanged: (index) => setState(() => _bannerIndex = index),
+                itemBuilder: (context, index) {
+                  if (index == 0 && featuredRoom != null) {
+                    return _featuredCard(featuredRoom);
+                  }
+                  final banner =
+                      _banners[index - (featuredRoom == null ? 0 : 1)];
+                  return _image(_imageSource(banner));
+                },
+              ),
+            ),
+          ),
+        ),
+        if (count > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Wrap(
+              spacing: 5,
+              children: List.generate(count, (index) {
+                return Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: _bannerIndex == index
+                        ? _purple
+                        : const Color(0xFF666178),
+                    shape: BoxShape.circle,
+                  ),
+                );
+              }),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _featuredCard(Map<String, dynamic> room) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _image(_imageSource(room)),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0x320D0520),
+                Colors.transparent,
+                Color(0xED150722),
+              ],
+              stops: [0, .43, 1],
+            ),
+          ),
+        ),
+        Positioned(top: 9, left: 10, child: _streamBadges(room)),
+        Positioned(
+          right: 12,
+          bottom: 12,
+          child: Column(
+            children: [
+              Icon(
+                Icons.favorite_rounded,
+                size: 16,
+                color: _pink.withValues(alpha: .65),
+              ),
+              const SizedBox(height: 3),
+              const Icon(Icons.favorite_rounded, size: 20, color: _pink),
+              const SizedBox(height: 8),
+              const CircleAvatar(
+                radius: 14,
+                backgroundColor: Color(0xCC47204E),
+                child: Icon(
+                  Icons.card_giftcard_rounded,
+                  size: 16,
+                  color: _pink,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Positioned(
+          bottom: 10,
+          left: 10,
+          right: 49,
+          child: Row(
+            children: [
+              _avatar(
+                _text(room['host_image'], _imageSource(room)),
+                size: 30,
+                color: Colors.white,
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            _roomHost(room),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        if (room['host_verified'] == true) ...[
+                          const SizedBox(width: 3),
+                          const Icon(
+                            Icons.verified_rounded,
+                            size: 12,
+                            color: Color(0xFF39CEFF),
+                          ),
+                        ],
+                      ],
+                    ),
+                    Text(
+                      _text(room['title'], 'Live now'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10, color: _muted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _streamBadges(Map<String, dynamic> room) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _badge('LIVE', icon: Icons.circle, color: _live),
+        const SizedBox(width: 4),
+        _badge(
+          _compactCount(_viewerCount(room)),
+          icon: Icons.visibility_rounded,
+        ),
+      ],
+    );
+  }
+
+  Widget _badge(
+    String label, {
+    required IconData icon,
+    Color color = const Color(0xB9201533),
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
-        color: card,
-        borderRadius: BorderRadius.circular(25 * s),
-        border: Border.all(color: purple.withOpacity(.8)),
+        color: color,
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.diamond_rounded,
-            color: const Color(0xFFFFD34E),
-            size: 17 * s,
-          ),
-          SizedBox(width: 5 * s),
+          Icon(icon, size: icon == Icons.circle ? 5 : 11, color: Colors.white),
+          const SizedBox(width: 3),
           Text(
-            '2,450',
-            style: TextStyle(
+            label,
+            style: const TextStyle(
               color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 11 * s,
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
             ),
-          ),
-          SizedBox(width: 5 * s),
-          Icon(
-            Icons.add_circle,
-            color: pink,
-            size: 18 * s,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _iconButton(BuildContext context, IconData icon) {
-    final s = Responsive.scale(context);
-
-    return Container(
-      width: 38 * s,
-      height: 38 * s,
-      decoration: BoxDecoration(
-        color: card,
-        borderRadius: BorderRadius.circular(13 * s),
-      ),
-      child: Icon(icon, color: Colors.white, size: 21 * s),
-    );
-  }
-
-  Widget _searchBar(BuildContext context) {
-    final s = Responsive.scale(context);
-
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: 16 * s,
-        vertical: 7 * s,
-      ),
-      child: Container(
-        height: 46 * s,
-        padding: EdgeInsets.symmetric(horizontal: 13 * s),
-        decoration: BoxDecoration(
-          color: card,
-          borderRadius: BorderRadius.circular(15 * s),
-          border: Border.all(color: purple.withOpacity(.35)),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.search, color: muted, size: 22 * s),
-            SizedBox(width: 10 * s),
-            Expanded(
-              child: TextField(
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 13 * s,
-                ),
-                decoration: InputDecoration(
-                  border: InputBorder.none,
-                  hintText: 'Search creators, live rooms...',
-                  hintStyle: TextStyle(
-                    color: muted,
-                    fontSize: 12 * s,
-                  ),
-                  isDense: true,
-                ),
-              ),
-            ),
-            Icon(Icons.tune_rounded, color: pink, size: 22 * s),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _filterTabs(BuildContext context) {
-    final s = Responsive.scale(context);
-
-    return SizedBox(
-      height: 47 * s,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: 12 * s),
-        itemCount: filters.length,
-        itemBuilder: (context, index) {
-          final selected = selectedFilter == index;
-
-          return GestureDetector(
-            onTap: () => setState(() => selectedFilter = index),
-            child: Container(
-              margin: EdgeInsets.symmetric(
-                horizontal: 4 * s,
-                vertical: 5 * s,
-              ),
-              padding: EdgeInsets.symmetric(
-                horizontal: 16 * s,
-                vertical: 7 * s,
-              ),
-              decoration: BoxDecoration(
-                gradient: selected
-                    ? const LinearGradient(colors: [purple, pink])
-                    : null,
-                color: selected ? null : card,
-                borderRadius: BorderRadius.circular(22 * s),
-              ),
-              child: Center(
-                child: Text(
-                  filters[index],
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12 * s,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _heroBanner(BuildContext context) {
-    final s = Responsive.scale(context);
-    final count = banners.isNotEmpty
-        ? banners.length
-        : fallbackBanners.length;
-
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: 14 * s,
-        vertical: 8 * s,
-      ),
-      child: Column(
-        children: [
-          AspectRatio(
-            aspectRatio: 16 / 9,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(17 * s),
-              child: NotificationListener<ScrollNotification>(
-                onNotification: (notification) {
-                  if (notification is UserScrollNotification) {
-                    final dragging =
-                        notification.direction != ScrollDirection.idle;
-
-                    if (isBannerDragging != dragging && mounted) {
-                      setState(() => isBannerDragging = dragging);
-                    }
-                  }
-
-                  if (notification is ScrollEndNotification &&
-                      isBannerDragging &&
-                      mounted) {
-                    setState(() => isBannerDragging = false);
-                  }
-
-                  return false;
-                },
-                child: PageView.builder(
-                  controller: bannerController,
-                  itemCount: count,
-                  onPageChanged: (index) {
-                    setState(() => currentBanner = index);
-                  },
-                  itemBuilder: (context, index) {
-                    final source = banners.isNotEmpty
-                        ? _imageSource(banners[index])
-                        : fallbackBanners[index];
-
-                    return SizedBox.expand(
-                      child: _image(source, fit: BoxFit.cover),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-          SizedBox(height: 9 * s),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(count, (index) {
-              final active = currentBanner == index;
-
-              return GestureDetector(
-                onTap: () {
-                  bannerController.animateToPage(
-                    index,
-                    duration: const Duration(milliseconds: 500),
-                    curve: Curves.easeInOut,
-                  );
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
-                  margin: EdgeInsets.symmetric(horizontal: 3 * s),
-                  width: active ? 25 * s : 7 * s,
-                  height: 7 * s,
-                  decoration: BoxDecoration(
-                    color: active ? pink : muted.withOpacity(.4),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              );
-            }),
           ),
         ],
       ),
@@ -722,374 +826,340 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _sectionHeader(
-      BuildContext context,
-      String title,
-      String action,
-      ) {
-    final s = Responsive.scale(context);
-
+    String title,
+    VoidCallback? onSeeAll, {
+    IconData? icon,
+  }) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(16 * s, 14 * s, 16 * s, 11 * s),
+      padding: const EdgeInsets.only(top: 13, bottom: 6),
       child: Row(
         children: [
+          if (icon != null) ...[
+            Icon(icon, size: 16, color: _pink),
+            const SizedBox(width: 5),
+          ],
           Expanded(
             child: Text(
               title,
-              style: TextStyle(
+              style: const TextStyle(
                 color: Colors.white,
-                fontSize: 16 * s,
-                fontWeight: FontWeight.bold,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
-          GestureDetector(
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('$title - See All demo')),
-              );
-            },
-            child: Row(
-              children: [
-                Text(
-                  action,
+          if (onSeeAll != null)
+            InkWell(
+              onTap: onSeeAll,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                child: Text(
+                  'See All →',
                   style: TextStyle(
-                    color: pink,
-                    fontSize: 12 * s,
+                    color: Color(0xFFE181FF),
+                    fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Icon(Icons.chevron_right, color: pink, size: 19 * s),
-              ],
+              ),
             ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _trendingCreators(BuildContext context) {
-    final s = Responsive.scale(context);
-    final items = creators.isNotEmpty ? creators : fallbackCreators;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _sectionHeader(context, 'Trending Creators', 'See All'),
-        SizedBox(
-          height: 140 * s,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.symmetric(horizontal: 12 * s),
-            itemCount: items.length,
-            itemBuilder: (context, index) {
-              final creator = items[index];
-
-              final name = _text(
-                creator['full_name'] ?? creator['name'],
-                'Creator',
-              );
-
-              return SizedBox(
-                width: 85 * s,
-                child: Column(
-                  children: [
-                    Container(
-                      padding: EdgeInsets.all(2.5 * s),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: const LinearGradient(
-                          colors: [pink, purple, blue],
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: pink.withOpacity(.35),
-                            blurRadius: 13 * s,
-                            spreadRadius: 1,
-                          ),
-                        ],
-                      ),
-                      child: CircleAvatar(
-                        radius: 31 * s,
-                        backgroundColor: card,
-                        child: ClipOval(
-                          child: SizedBox.expand(
-                            child: _image(_imageSource(creator)),
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: 7 * s),
-                    Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 11 * s,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    SizedBox(height: 2 * s),
-                    Text(
-                      _text(
-                        creator['followers_count'] ?? creator['followers'],
-                        'Creator',
-                      ),
-                      style: TextStyle(color: muted, fontSize: 10 * s),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ],
+  Widget _avatar(String source, {required double size, required Color color}) {
+    return Container(
+      width: size,
+      height: size,
+      padding: const EdgeInsets.all(1.8),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(colors: [color, _pink]),
+      ),
+      child: ClipOval(child: _image(source)),
     );
   }
 
-  Widget _categoriesSection(BuildContext context) {
-    final s = Responsive.scale(context);
-    final items = categories.isNotEmpty
-        ? categories
-        : fallbackCategories;
+  String _creatorName(Map<String, dynamic> creator) =>
+      _text(creator['full_name'] ?? creator['name'], 'Creator');
 
+  Widget _creatorSection(List<Map<String, dynamic>> creators) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionHeader(context, 'Explore Categories', 'See All'),
-        SizedBox(
-          height: 112 * s,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.symmetric(horizontal: 12 * s),
-            itemCount: items.length,
-            itemBuilder: (context, index) {
-              final item = items[index];
-              final name = _text(item['name'], 'Category');
-              final selected = selectedCategory == index;
-              final color = categoryColors[index % categoryColors.length];
+        _sectionHeader(
+          'Trending Creators 🔥',
+          () => _showList(
+            'Trending Creators',
+            creators
+                .map(
+                  (creator) => ListTile(
+                    leading: _avatar(
+                      _imageSource(creator),
+                      size: 36,
+                      color: _purple,
+                    ),
+                    title: Text(_creatorName(creator)),
+                  ),
+                )
+                .toList(),
+          ),
+        ),
+        LayoutBuilder(
+          builder: (context, constraints) => SizedBox(
+            height:
+                84 +
+                math.max(0.0, MediaQuery.textScalerOf(context).scale(10) - 10) *
+                    4,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: creators.length,
+              itemExtent: math.max(62.0, constraints.maxWidth / 5),
+              itemBuilder: (context, index) {
+                final creator = creators[index];
+                final isLive = creator['is_live'] == true;
+                final viewers = _viewerCount(creator);
 
-              return GestureDetector(
-                onTap: () => setState(() => selectedCategory = index),
-                child: SizedBox(
-                  width: 78 * s,
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
                   child: Column(
                     children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 250),
-                        width: selected ? 65 * s : 59 * s,
-                        height: selected ? 65 * s : 59 * s,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: LinearGradient(
-                            colors: [color, purple],
+                      Stack(
+                        alignment: Alignment.bottomCenter,
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.only(bottom: isLive ? 3 : 0),
+                            child: _avatar(
+                              _imageSource(creator),
+                              size: 46,
+                              color:
+                                  _categoryColors[index %
+                                      _categoryColors.length],
+                            ),
                           ),
-                          border: Border.all(
-                            color: selected ? Colors.white : color.withOpacity(.7),
-                            width: selected ? 2 : 1,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: color.withOpacity(selected ? .65 : .3),
-                              blurRadius: selected ? 19 : 11,
-                              spreadRadius: selected ? 2 : 0,
+                          if (isLive)
+                            _badge('LIVE', icon: Icons.circle, color: _live),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        _creatorName(creator),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (viewers > 0)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.visibility_rounded,
+                              size: 10,
+                              color: _muted,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              _compactCount(viewers),
+                              style: const TextStyle(
+                                color: _muted,
+                                fontSize: 10,
+                              ),
                             ),
                           ],
                         ),
-                        child: Icon(
-                          _categoryIcon(_text(item['icon'], name)),
-                          color: Colors.white,
-                          size: 25 * s,
-                        ),
-                      ),
-                      SizedBox(height: 7 * s),
-                      Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: selected ? color : Colors.white,
-                          fontSize: 10 * s,
-                          fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-                        ),
-                      ),
                     ],
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _liveRooms(BuildContext context) {
-    final s = Responsive.scale(context);
-    final columns = Responsive.gridCount(context);
+  IconData _categoryIcon(String category) => switch (category.toLowerCase()) {
+    'music' => Icons.music_note_rounded,
+    'chat' => Icons.forum_rounded,
+    'dance' => Icons.directions_run_rounded,
+    'gaming' || 'gamepad' => Icons.sports_esports_rounded,
+    'talent' => Icons.star_rounded,
+    'party' => Icons.celebration_rounded,
+    'singing' || 'mic' => Icons.mic_rounded,
+    'beauty' || 'sparkles' => Icons.auto_awesome_rounded,
+    'comedy' || 'laugh' => Icons.mood_rounded,
+    'sports' || 'trophy' => Icons.emoji_events_rounded,
+    _ => Icons.grid_view_rounded,
+  };
 
-    final items = liveRooms.isNotEmpty
-        ? liveRooms
-        : (isLoading ? <Map<String, dynamic>>[] : fallbackRooms);
+  void _chooseCategory(String? category) {
+    setState(() {
+      _category = _category == category ? null : category;
+      _filter = 0;
+    });
+  }
 
-    final selectedName = categories.isNotEmpty &&
-        selectedCategory < categories.length
-        ? _text(categories[selectedCategory]['name'], 'All')
-        : 'All';
+  void _showCategories() {
+    _showList('Live Categories', [
+      ListTile(
+        leading: const Icon(Icons.grid_view_rounded, color: _purple),
+        title: const Text('All categories'),
+        onTap: () {
+          _chooseCategory(null);
+          Navigator.pop(context);
+        },
+      ),
+      ..._categories.map((category) {
+        final name = _text(category['name'], 'Category');
+        return ListTile(
+          leading: Icon(
+            _categoryIcon(_text(category['icon'], name)),
+            color: _purple,
+          ),
+          title: Text(name),
+          selected: _category == name,
+          onTap: () {
+            _chooseCategory(name);
+            Navigator.pop(context);
+          },
+        );
+      }),
+    ]);
+  }
 
-    final filteredRooms = selectedCategory == 0
-        ? items
-        : items.where((room) {
-      final roomCategory = _text(room['category']);
-      if (roomCategory.isEmpty) return true;
-      return roomCategory.toLowerCase() == selectedName.toLowerCase();
-    }).toList();
-
+  Widget _categorySection(List<Map<String, dynamic>> categories) {
+    final shortcuts = categories
+        .where((item) => _text(item['name']).toLowerCase() != 'all')
+        .take(5)
+        .toList();
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionHeader(context, 'Live Now', 'See All'),
-        if (isLoading && filteredRooms.isEmpty)
+        _sectionHeader('Live Categories', _showCategories),
+        _tileRow(
+          count: shortcuts.length + 1,
+          height: 48,
+          itemBuilder: (index) {
+            if (index == shortcuts.length) {
+              return _shortcut(
+                label: 'More',
+                icon: Icons.grid_view_rounded,
+                color: _purple,
+                selected: false,
+                colorful: true,
+                onTap: _showCategories,
+              );
+            }
+
+            final category = shortcuts[index];
+            final name = _text(category['name'], 'Category');
+            return _shortcut(
+              label: name,
+              icon: _categoryIcon(_text(category['icon'], name)),
+              color: _categoryColors[index % _categoryColors.length],
+              selected: _category == name,
+              colorful: true,
+              onTap: () => _chooseCategory(name),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _roomSection(List<Map<String, dynamic>> rooms) {
+    return Column(
+      children: [
+        _sectionHeader(
+          'Live Now (${rooms.length})',
+          rooms.isEmpty
+              ? null
+              : () => _showList(
+                  'Live Now',
+                  rooms
+                      .map(
+                        (room) => ListTile(
+                          leading: _avatar(
+                            _imageSource(room),
+                            size: 36,
+                            color: _purple,
+                          ),
+                          title: Text(_roomHost(room)),
+                          subtitle: Text(_text(room['title'], 'Live now')),
+                          trailing: Text(_compactCount(_viewerCount(room))),
+                        ),
+                      )
+                      .toList(),
+                ),
+          icon: Icons.circle,
+        ),
+        if (rooms.isEmpty)
           Padding(
-            padding: EdgeInsets.all(25 * s),
-            child: Center(child: CircularProgressIndicator(color: pink)),
-          )
-        else if (filteredRooms.isEmpty)
-          Padding(
-            padding: EdgeInsets.all(25 * s),
-            child: Center(
-              child: Text(
-                'No live rooms available right now.',
-                style: TextStyle(color: muted, fontSize: 12 * s),
-              ),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Text(
+              _query.isNotEmpty
+                  ? 'No matching live streams.'
+                  : 'No live streams in this feed yet.',
+              style: const TextStyle(color: _muted),
             ),
           )
         else
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12 * s),
-            child: GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: filteredRooms.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
-                crossAxisSpacing: 9 * s,
-                mainAxisSpacing: 12 * s,
-                childAspectRatio: .70,
-              ),
-              itemBuilder: (context, index) {
-                return _liveCard(context, filteredRooms[index]);
-              },
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: Responsive.gridCount(context),
+              crossAxisSpacing: 7,
+              mainAxisSpacing: 7,
+              childAspectRatio: 1.18,
             ),
+            itemCount: rooms.length,
+            itemBuilder: (_, index) => _roomCard(rooms[index]),
           ),
       ],
     );
   }
 
-  Widget _liveCard(BuildContext context, Map<String, dynamic> room) {
-    final s = Responsive.scale(context);
-
-    final name = _text(
-      room['host_name'] ?? room['name'],
-      'SYSTEM LIVE Creator',
-    );
-
-    final title = _text(room['title'], 'Live now');
-    final image = _imageSource(room);
-
-    final viewers = _formatViewers(
-      room['viewer_count'] ?? room['viewers'],
-    );
-
-    return Container(
-      decoration: BoxDecoration(
-        color: card,
-        borderRadius: BorderRadius.circular(15 * s),
-        border: Border.all(color: purple.withOpacity(.3)),
-        boxShadow: [
-          BoxShadow(color: purple.withOpacity(.10), blurRadius: 10 * s),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _roomCard(Map<String, dynamic> room) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                _image(image),
-                Positioned(
-                  top: 8 * s,
-                  left: 8 * s,
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 8 * s,
-                      vertical: 4 * s,
-                    ),
-                    decoration: BoxDecoration(
-                      color: red,
-                      borderRadius: BorderRadius.circular(5 * s),
-                    ),
-                    child: Text(
-                      'LIVE',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 9 * s,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  bottom: 8 * s,
-                  right: 8 * s,
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 6 * s,
-                      vertical: 4 * s,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(.7),
-                      borderRadius: BorderRadius.circular(10 * s),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.remove_red_eye, color: Colors.white, size: 11 * s),
-                        SizedBox(width: 4 * s),
-                        Text(
-                          viewers,
-                          style: TextStyle(color: Colors.white, fontSize: 9 * s),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+          _image(_imageSource(room)),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.center,
+                end: Alignment.bottomCenter,
+                colors: [Colors.transparent, Color(0xEF100A22)],
+              ),
             ),
           ),
-          Padding(
-            padding: EdgeInsets.all(8 * s),
+          Positioned(top: 7, left: 7, child: _streamBadges(room)),
+          Positioned(
+            bottom: 7,
+            left: 8,
+            right: 7,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  name,
+                  _roomHost(room),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 11 * s,
-                    fontWeight: FontWeight.bold,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
                   ),
                 ),
-                SizedBox(height: 4 * s),
                 Text(
-                  title,
+                  _text(room['title'], 'Live now'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: muted, fontSize: 9 * s),
+                  style: const TextStyle(color: _muted, fontSize: 10),
                 ),
               ],
             ),
@@ -1099,189 +1169,26 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _errorWidget(BuildContext context) {
-    final s = Responsive.scale(context);
-
-    return Padding(
-      padding: EdgeInsets.all(12 * s),
-      child: Container(
-        padding: EdgeInsets.all(12 * s),
-        decoration: BoxDecoration(
-          color: card,
-          borderRadius: BorderRadius.circular(12 * s),
-          border: Border.all(color: red.withOpacity(.5)),
-        ),
-        child: Row(
+  void _showList(String title, List<Widget> items) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _surface,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
           children: [
-            Icon(Icons.wifi_off_rounded, color: red, size: 22 * s),
-            SizedBox(width: 10 * s),
-            Expanded(
-              child: Text(
-                'Unable to load live data. Check your connection.',
-                style: TextStyle(color: Colors.white, fontSize: 11 * s),
+            ListTile(
+              title: Text(
+                title,
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
             ),
-            TextButton(
-              onPressed: loadHomeData,
-              child: Text('Retry', style: TextStyle(color: pink)),
-            ),
+            ...items,
           ],
         ),
       ),
     );
-  }
-
-  // SHARED FIXED NAVIGATION
-
-  Widget _bottomNavigation(BuildContext context) {
-    final s = Responsive.scale(context);
-
-    return SafeArea(
-      top: false,
-      child: Container(
-        height: 67 * s,
-        decoration: BoxDecoration(
-          color: const Color(0xFF100B24),
-          border: Border(
-            top: BorderSide(color: purple.withOpacity(.3)),
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _navItem(Icons.home_rounded, 'Home', 0),
-            _navItem(Icons.search_rounded, 'Explore', 1),
-            GestureDetector(
-              onTap: _goLive,
-              child: Container(
-                width: 50 * s,
-                height: 50 * s,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    colors: [pink, purple, blue],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: pink.withOpacity(.35),
-                      blurRadius: 13 * s,
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  Icons.videocam_rounded,
-                  color: Colors.white,
-                  size: 25 * s,
-                ),
-              ),
-            ),
-            _navItem(Icons.chat_bubble_outline_rounded, 'Messages', 2),
-            _navItem(Icons.person_rounded, 'Profile', 3),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _goLive() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Go Live screen will be connected next.'),
-      ),
-    );
-  }
-
-  Widget _navItem(IconData icon, String label, int index) {
-    final s = Responsive.scale(context);
-    final selected = selectedTab == index;
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        if (selectedTab != index) {
-          setState(() => selectedTab = index);
-        }
-      },
-      child: SizedBox(
-        width: 62 * s,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 21 * s,
-              color: selected ? pink : muted,
-            ),
-            SizedBox(height: 3 * s),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 9 * s,
-                color: selected ? pink : muted,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// TEMPORARY MESSAGES AND PROFILE SCREENS.
-// Replace these with your real screen widgets when ready.
-
-class _SimpleTabPage extends StatelessWidget {
-  final String title;
-  final IconData icon;
-
-  const _SimpleTabPage({
-    required this.title,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: const Color(0xFF070619),
-      width: double.infinity,
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 65, color: const Color(0xFFFF27C8)),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 23,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'SYSTEM LIVE',
-              style: TextStyle(
-                color: Color(0xFFB9B4D0),
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// This placeholder is not used by the IndexedStack.
-// The actual Home page is built by _buildHomePage().
-class _HomeContentPlaceholder extends StatelessWidget {
-  const _HomeContentPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return const SizedBox.shrink();
   }
 }
