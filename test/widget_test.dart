@@ -68,6 +68,31 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(ExploreScreen), findsOneWidget);
+    expect(find.text('Popular Categories'), findsOneWidget);
+    expect(find.text('Trending Hashtags'), findsOneWidget);
+    expect(find.text('Recommended Creators'), findsOneWidget);
+    expect(find.text('Chat • Q&A'), findsOneWidget);
+    final musicTag = find.text('#Music');
+    await tester.ensureVisible(musicTag);
+    await tester.tap(musicTag);
+    await tester.pump();
+    expect(find.text('Music • Fun'), findsOneWidget);
+    expect(find.text('Chat • Q&A'), findsNothing);
+    await tester.tap(find.text('Creators'));
+    await tester.pump();
+    expect(find.text('@pooja_24'), findsOneWidget);
+    await tester.tap(find.text('Videos'));
+    await tester.pump();
+    expect(find.text('Music and happiness'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('explore-search')),
+      'abcxyz',
+    );
+    await tester.pump();
+    expect(find.text('No videos match your filters.'), findsOneWidget);
+    await tester.tap(find.text('Clear filters'));
+    await tester.pump();
+    expect(find.text('Dance challenge'), findsOneWidget);
     expect(navigationScaffold, findsOneWidget);
 
     await tester.tap(

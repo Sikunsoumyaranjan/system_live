@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:system_live/modules/home/home_screen.dart';
 import 'package:system_live/modules/explore/explore_screen.dart';
 
-// We will connect these screens when their files are ready.
 import 'package:system_live/modules/go_live/go_live_screen.dart';
 import 'package:system_live/modules/profile/profile_screen.dart';
 
@@ -31,7 +30,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
     screens = [
       HomeScreen(onOpenProfile: () => changeTab(4)),
-      const ExploreScreen(),
+      const SizedBox.shrink(),
       const GoLiveScreen(),
       const PlaceholderScreen(title: 'Messages'),
       const ProfileScreen(),
@@ -40,6 +39,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   void changeTab(int index) {
     setState(() {
+      if (index == 1 && screens[index] is! ExploreScreen) {
+        screens[index] = ExploreScreen(onOpenProfile: () => changeTab(4));
+      }
       selectedIndex = index;
     });
   }

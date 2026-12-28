@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:system_live/modules/wallet/wallet_screen.dart';
+import 'package:system_live/app/widgets/discovery_header.dart';
 import 'package:system_live/services/api_services.dart';
 import 'package:system_live/utils/responsive.dart';
 
@@ -326,7 +326,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(_gutter, 4, _gutter, 18),
                 children: [
-                  _header(),
+                  DiscoveryHeader(onOpenProfile: widget.onOpenProfile),
                   const SizedBox(height: 8),
                   _searchBar(),
                   const SizedBox(height: 9),
@@ -359,105 +359,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _header() {
-    return Row(
-      children: [
-        Expanded(
-          child: Row(
-            children: [
-              Image.asset(
-                'assets/creators/system_live_logo.png',
-                width: 36,
-                height: 38,
-              ),
-              const SizedBox(width: 5),
-              const Flexible(
-                child: Text(
-                  'SYSTEM\nLIVE',
-                  maxLines: 2,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    height: 1,
-                    letterSpacing: 1,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Tooltip(
-          message: 'Open Wallet',
-          child: Material(
-            color: const Color(0xFF181029),
-            shape: const StadiumBorder(
-              side: BorderSide(color: Color(0xFF533574)),
-            ),
-            child: InkWell(
-              customBorder: const StadiumBorder(),
-              onTap: () => _openWallet(),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(7, 4, 5, 4),
-                child: Row(
-                  children: const [
-                    Icon(
-                      Icons.monetization_on_rounded,
-                      size: 20,
-                      color: Color(0xFFFFC452),
-                    ),
-                    SizedBox(width: 4),
-                    Text(
-                      WalletScreen.previewBalance,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    SizedBox(width: 5),
-                    Icon(Icons.add_circle_rounded, size: 19, color: _purple),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        IconButton(
-          tooltip: 'Notifications',
-          onPressed: () => _showList('Notifications', const [
-            ListTile(title: Text('No notifications yet')),
-          ]),
-          icon: const Icon(Icons.notifications_none_rounded),
-          color: Colors.white,
-        ),
-        IconButton(
-          tooltip: 'Open Profile',
-          onPressed: widget.onOpenProfile,
-          style: IconButton.styleFrom(
-            padding: EdgeInsets.zero,
-            minimumSize: const Size(36, 42),
-          ),
-          icon: CircleAvatar(
-            radius: 14,
-            backgroundColor: _surface,
-            child: const Icon(Icons.person_rounded, color: _muted, size: 18),
-          ),
-        ),
-      ],
-    );
-  }
-
-  void _openWallet() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: _background,
-      builder: (context) =>
-          const FractionallySizedBox(heightFactor: .9, child: WalletScreen()),
     );
   }
 
