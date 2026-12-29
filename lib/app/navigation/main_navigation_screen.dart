@@ -1,25 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:system_live/app/theme/app_theme.dart';
 
+import 'package:system_live/core/constants/app_colors.dart';
 import 'package:system_live/modules/home/home_screen.dart';
-import 'package:system_live/modules/explore/explore_screen.dart';
-
+import 'package:system_live/modules/chat/chat_screen.dart';
 import 'package:system_live/modules/go_live/go_live_screen.dart';
+import 'package:system_live/modules/wallet/wallet_screen.dart';
 import 'package:system_live/modules/profile/profile_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
 
   @override
-  State<MainNavigationScreen> createState() => _MainNavigationScreenState();
+  State<MainNavigationScreen> createState() =>
+      _MainNavigationScreenState();
 }
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
-  static const Color bg = Color(0xFF070619);
-  static const Color card = Color(0xFF100B24);
-  static const Color pink = Color(0xFFFF27C8);
-  static const Color purple = Color(0xFF9B25FF);
-  static const Color muted = Color(0xFFB9B4D0);
-
   int selectedIndex = 0;
 
   late final List<Widget> screens;
@@ -30,18 +27,17 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
     screens = [
       HomeScreen(onOpenProfile: () => changeTab(4)),
-      const SizedBox.shrink(),
+      const ChatScreen(),
       const GoLiveScreen(),
-      const PlaceholderScreen(title: 'Messages'),
+      const WalletScreen(),
       const ProfileScreen(),
     ];
   }
 
   void changeTab(int index) {
+    if (index < 0 || index >= screens.length) return;
+
     setState(() {
-      if (index == 1 && screens[index] is! ExploreScreen) {
-        screens[index] = ExploreScreen(onOpenProfile: () => changeTab(4));
-      }
       selectedIndex = index;
     });
   }
@@ -49,34 +45,66 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: bg,
-
-      body: IndexedStack(index: selectedIndex, children: screens),
-
+      backgroundColor: AppColors.background,
+      body: IndexedStack(
+        index: selectedIndex,
+        children: screens,
+      ),
       bottomNavigationBar: SafeArea(
         top: false,
         child: Container(
-          height: 68,
+          height: 70,
           decoration: BoxDecoration(
-            color: card,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-            border: Border.all(color: purple.withValues(alpha: .28)),
+            color: AppColors.card,
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(22),
+            ),
+            border: const Border(
+              top: BorderSide(
+                color: AppColors.border,
+                width: 1,
+              ),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.purple.withOpacity(0.08),
+                blurRadius: 15,
+                offset: const Offset(0, -3),
+              ),
+            ],
           ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              Expanded(child: _navItem(Icons.home_rounded, 'Home', 0)),
-              Expanded(child: _navItem(Icons.explore_outlined, 'Explore', 1)),
-              Expanded(child: _goLiveButton()),
+              Expanded(
+                child: _navItem(
+                  Icons.home_rounded,
+                  'Home',
+                  0,
+                ),
+              ),
               Expanded(
                 child: _navItem(
                   Icons.chat_bubble_outline_rounded,
-                  'Messages',
+                  'Chat',
+                  1,
+                ),
+              ),
+              Expanded(
+                child: _goLiveButton(),
+              ),
+              Expanded(
+                child: _navItem(
+                  Icons.account_balance_wallet_outlined,
+                  'Wallet',
                   3,
                 ),
               ),
               Expanded(
-                child: _navItem(Icons.person_outline_rounded, 'Profile', 4),
+                child: _navItem(
+                  Icons.person_outline_rounded,
+                  'Profile',
+                  4,
+                ),
               ),
             ],
           ),
@@ -85,23 +113,36 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 
-  Widget _navItem(IconData icon, String label, int index) {
+  Widget _navItem(
+      IconData icon,
+      String label,
+      int index,
+      ) {
     final selected = selectedIndex == index;
 
     return GestureDetector(
-      onTap: () => changeTab(index),
       behavior: HitTestBehavior.opaque,
+      onTap: () => changeTab(index),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, color: selected ? pink : muted, size: 23),
+          Icon(
+            icon,
+            size: 23,
+            color: selected
+                ? AppColors.pink
+                : AppColors.textSecondary,
+          ),
           const SizedBox(height: 4),
           Text(
             label,
             style: TextStyle(
-              color: selected ? pink : muted,
               fontSize: 10,
-              fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+              fontWeight:
+              selected ? FontWeight.w800 : FontWeight.w500,
+              color: selected
+                  ? AppColors.purple
+                  : AppColors.textSecondary,
             ),
           ),
         ],
@@ -110,62 +151,46 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 
   Widget _goLiveButton() {
-    return Semantics(
-      button: true,
-      selected: selectedIndex == 2,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => changeTab(2),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 43,
-              height: 43,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(colors: [pink, purple]),
-                border: Border.all(color: const Color(0xFFD88AFF)),
-                boxShadow: [
-                  BoxShadow(color: pink.withValues(alpha: .40), blurRadius: 10),
-                ],
-              ),
-              child: const Icon(
-                Icons.videocam_rounded,
-                color: Colors.white,
-                size: 23,
-              ),
+    final selected = selectedIndex == 2;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => changeTab(2),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: AppColors.brandGradient,
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.pink.withOpacity(0.25),
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+              ],
             ),
-            const SizedBox(height: 2),
-            const Text(
-              'Go Live',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-              ),
+            child: const Icon(
+              Icons.videocam_rounded,
+              color: Colors.white,
+              size: 25,
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class PlaceholderScreen extends StatelessWidget {
-  final String title;
-
-  const PlaceholderScreen({super.key, required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF070619),
-      body: Center(
-        child: Text(
-          title,
-          style: const TextStyle(color: Colors.white, fontSize: 22),
-        ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Go Live',
+            style: TextStyle(
+              color: selected
+                  ? AppColors.purple
+                  : AppColors.textSecondary,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
       ),
     );
   }

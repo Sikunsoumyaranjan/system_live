@@ -3,10 +3,13 @@ import 'package:get/get.dart';
 import 'package:system_live/services/api_services.dart';
 
 class LoginController extends GetxController {
-  final TextEditingController phoneController =
-  TextEditingController();
+  final TextEditingController phoneController = TextEditingController();
 
   final RxBool isLoading = false.obs;
+
+  static const Color pink = Color(0xFFFF4FA3);
+  static const Color purple = Color(0xFF9B6BFF);
+  static const Color navy = Color(0xFF25213B);
 
   bool isValidIndianMobile(String phone) {
     return RegExp(r'^[6-9][0-9]{9}$').hasMatch(phone);
@@ -16,8 +19,10 @@ class LoginController extends GetxController {
     final phone = phoneController.text.trim();
 
     if (phone.isEmpty) {
-      showError('Mobile Number Required',
-          'Please enter your mobile number.');
+      showError(
+        'Mobile Number Required',
+        'Please enter your mobile number.',
+      );
       return;
     }
 
@@ -45,9 +50,18 @@ class LoginController extends GetxController {
             'phone': '+91$phone',
           },
         );
+      } else {
+        showError(
+          'OTP Request Failed',
+          result['message']?.toString() ??
+              'Unable to send OTP. Please try again.',
+        );
       }
     } catch (error) {
-      showError('OTP Request Failed', error.toString());
+      showError(
+        'OTP Request Failed',
+        error.toString(),
+      );
     } finally {
       isLoading.value = false;
     }
@@ -57,9 +71,16 @@ class LoginController extends GetxController {
     Get.snackbar(
       title,
       message,
-      backgroundColor: const Color(0xFF24152F),
-      colorText: Colors.white,
+      backgroundColor: const Color(0xFFFFEFF6),
+      colorText: navy,
       snackPosition: SnackPosition.BOTTOM,
+      borderRadius: 14,
+      margin: const EdgeInsets.all(14),
+      icon: const Icon(
+        Icons.error_outline_rounded,
+        color: pink,
+      ),
+      duration: const Duration(seconds: 3),
     );
   }
 

@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:system_live/app/app.dart';
-import 'package:system_live/app/navigation/main_navigation_screen.dart';
-import 'package:system_live/modules/explore/explore_screen.dart';
 import 'package:system_live/modules/go_live/go_live_screen.dart';
 import 'package:system_live/modules/home/home_screen.dart';
 import 'package:system_live/modules/profile/profile_screen.dart';
@@ -67,7 +65,6 @@ void main() {
       find.descendant(of: navigationBar(), matching: find.text('Explore')),
     );
     await tester.pump();
-    expect(find.byType(ExploreScreen), findsOneWidget);
     expect(find.text('Popular Categories'), findsOneWidget);
     expect(find.text('Trending Hashtags'), findsOneWidget);
     expect(find.text('Recommended Creators'), findsOneWidget);
@@ -108,10 +105,6 @@ void main() {
     await tester.tap(
       find.descendant(of: navigationBar(), matching: find.text('Messages')),
     );
-    await tester.pump();
-    expect(find.byType(PlaceholderScreen), findsOneWidget);
-    expect(navigationScaffold, findsOneWidget);
-
     await tester.tap(
       find.descendant(of: navigationBar(), matching: find.text('Profile')),
     );

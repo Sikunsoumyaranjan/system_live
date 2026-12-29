@@ -10,6 +10,10 @@ class SystemLiveWordmark extends StatelessWidget {
     this.showUnderline = true,
   });
 
+  static const Color pink = Color(0xFFFF4FA3);
+  static const Color purple = Color(0xFF9B6BFF);
+  static const Color blue = Color(0xFF65B9F8);
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -20,10 +24,12 @@ class SystemLiveWordmark extends StatelessWidget {
           shaderCallback: (bounds) {
             return const LinearGradient(
               colors: [
-                Color(0xFFFF35E8),
-                Color(0xFFB52BFF),
-                Color(0xFF00DFFF),
+                pink,
+                purple,
+                blue,
               ],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
             ).createShader(bounds);
           },
           child: Text(
@@ -44,7 +50,7 @@ class SystemLiveWordmark extends StatelessWidget {
             width: fontSize * 8.1,
             height: fontSize * 0.48,
             child: CustomPaint(
-              painter: NeonUnderlinePainter(),
+              painter: SystemLiveUnderlinePainter(),
             ),
           ),
       ],
@@ -52,7 +58,7 @@ class SystemLiveWordmark extends StatelessWidget {
   }
 }
 
-class NeonUnderlinePainter extends CustomPainter {
+class SystemLiveUnderlinePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final path = Path()
@@ -64,41 +70,43 @@ class NeonUnderlinePainter extends CustomPainter {
         size.height * 0.82,
       );
 
-    final rect = Offset.zero & size;
-
     final gradient = const LinearGradient(
       colors: [
-        Color(0x00FF00D4),
-        Color(0xFFFF00D4),
-        Color(0xFFB52BFF),
-        Color(0xFF00DFFF),
-        Color(0x0000C8FF),
+        Color(0x00FF4FA3),
+        SystemLiveWordmark.pink,
+        SystemLiveWordmark.purple,
+        SystemLiveWordmark.blue,
+        Color(0x0065B9F8),
       ],
-    ).createShader(rect);
+    ).createShader(Offset.zero & size);
 
-    final glow = Paint()
+    // Soft glowing underline
+    final glowPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 5
       ..strokeCap = StrokeCap.round
       ..shader = gradient
       ..maskFilter = const MaskFilter.blur(
         BlurStyle.normal,
-        8,
+        7,
       );
 
-    canvas.drawPath(path, glow);
+    canvas.drawPath(path, glowPaint);
 
-    final line = Paint()
+    // Main underline
+    final linePaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.2
       ..strokeCap = StrokeCap.round
       ..shader = gradient;
 
-    canvas.drawPath(path, line);
+    canvas.drawPath(path, linePaint);
   }
 
   @override
-  bool shouldRepaint(covariant NeonUnderlinePainter oldDelegate) {
+  bool shouldRepaint(
+      covariant SystemLiveUnderlinePainter oldDelegate,
+      ) {
     return false;
   }
 }

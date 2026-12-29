@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:livekit_client/livekit_client.dart';
 
@@ -8,10 +9,28 @@ class LiveKitService {
   static const String baseUrl = 'http://192.168.1.7:5000';
 
   Room? _room;
+  CameraPosition _cameraPosition = CameraPosition.front;
 
   Room? get room => _room;
 
   bool get isConnected => _room != null;
+
+  LocalVideoTrack? get localVideoTrack {
+    final publications =
+        _room?.localParticipant?.videoTrackPublications;
+
+    if (publications == null) return null;
+
+    for (final publication in publications) {
+      final track = publication.track;
+
+      if (track is LocalVideoTrack) {
+        return track;
+      }
+    }
+
+    return null;
+  }
 
   Future<void> connect({
     required String roomName,
@@ -19,7 +38,8 @@ class LiveKitService {
     required bool isHost,
   }) async {
     try {
-      // Request a LiveKit token from Node.js.
+      await disconnect();
+
       final response = await http
           .post(
         Uri.parse('$baseUrl/api/livekit/token'),
@@ -36,7 +56,8 @@ class LiveKitService {
 
       final result = jsonDecode(response.body);
 
-      if (response.statusCode != 200 || result['success'] != true) {
+      if (response.statusCode != 200 ||
+          result['success'] != true) {
         throw Exception(
           result['message'] ?? 'Unable to generate LiveKit token',
         );
@@ -47,32 +68,79 @@ class LiveKitService {
       if (data == null ||
           data['token'] == null ||
           data['serverUrl'] == null) {
-        throw Exception('Invalid LiveKit response from backend');
+        throw Exception('Invalid LiveKit response');
       }
 
       final String token = data['token'];
       final String serverUrl = data['serverUrl'];
 
-      // Disconnect any previous room first.
-      await disconnect();
+      final newRoom = Room();
+      _room = newRoom;
 
-      _room = Room();
+      await newRoom.connect(serverUrl, token);
 
-      // Connect to LiveKit Cloud.
-      await _room!.connect(
-        serverUrl,
-        token,
-      );
-
-      // Enable camera and microphone for the host.
       if (isHost) {
-        await _room!.localParticipant?.setCameraEnabled(true);
-        await _room!.localParticipant?.setMicrophoneEnabled(true);
+        await newRoom.localParticipant?.setCameraEnabled(true);
+        await newRoom.localParticipant?.setMicrophoneEnabled(true);
       }
+
+      _cameraPosition = CameraPosition.front;
     } catch (error) {
       await disconnect();
       throw Exception('LiveKit connection failed: $error');
     }
+  }
+
+  // Switch between front and rear cameras.
+  Future<void> switchCamera() async {
+    if (kIsWeb) {
+      throw Exception(
+        'Use the browser camera controls on Web.',
+      );
+    }
+
+    final track = localVideoTrack;
+
+    if (track == null) {
+      throw Exception(
+        'Camera is not active. Start the live stream first.',
+      );
+    }
+
+    final previousPosition = _cameraPosition;
+
+    final nextPosition =
+    previousPosition == CameraPosition.front
+        ? CameraPosition.back
+        : CameraPosition.front;
+
+    try {
+      await track.setCameraPosition(nextPosition);
+      _cameraPosition = nextPosition;
+    } catch (error) {
+      _cameraPosition = previousPosition;
+      throw Exception('Unable to switch camera: $error');
+    }
+  }
+
+  Future<void> setMicrophoneEnabled(bool enabled) async {
+    final participant = _room?.localParticipant;
+
+    if (participant == null) {
+      throw Exception('Not connected to a live room');
+    }
+
+    await participant.setMicrophoneEnabled(enabled);
+  }
+
+  Future<void> setCameraEnabled(bool enabled) async {
+    final participant = _room?.localParticipant;
+
+    if (participant == null) {
+      throw Exception('Not connected to a live room');
+    }
+
+    await participant.setCameraEnabled(enabled);
   }
 
   Future<void> disconnect() async {
@@ -83,5 +151,7 @@ class LiveKitService {
       await currentRoom.disconnect();
       await currentRoom.dispose();
     }
+
+    _cameraPosition = CameraPosition.front;
   }
 }

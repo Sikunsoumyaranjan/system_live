@@ -1,31 +1,100 @@
 import 'package:flutter/material.dart';
+import 'package:system_live/core/constants/app_colors.dart';
 
-class AppColors {
-  AppColors._();
-
-  static const Color background = Color(0xFF1B1B1B);
-  static const Color surface = Color(0xFF1A1030);
-  static const Color purple = Color(0xFF9900FF);
-  static const Color pink = Color(0xFFFF00B8);
-  static const Color blue = Color(0xFF00C8FF);
-  static const Color gold = Color(0xFFFFD34E);
-}
+export 'package:system_live/core/constants/app_colors.dart';
 
 class AppTheme {
   AppTheme._();
 
   static final ThemeData darkTheme = ThemeData(
-    brightness: Brightness.dark,
+    useMaterial3: true,
+    brightness: Brightness.light,
+    fontFamily: 'Roboto',
+
     scaffoldBackgroundColor: AppColors.background,
     primaryColor: AppColors.purple,
 
-    colorScheme: const ColorScheme.dark(
+    colorScheme: const ColorScheme.light(
       primary: AppColors.purple,
       secondary: AppColors.pink,
       surface: AppColors.surface,
+      error: AppColors.error,
+      onPrimary: Colors.white,
+      onSecondary: Colors.white,
+      onSurface: AppColors.textPrimary,
+      onError: Colors.white,
     ),
 
-    fontFamily: 'Roboto',
-    useMaterial3: true,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: AppColors.background,
+      foregroundColor: AppColors.textPrimary,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      centerTitle: false,
+    ),
+
+    cardTheme: CardThemeData(
+      color: AppColors.card,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(
+          color: AppColors.border,
+        ),
+      ),
+    ),
+
+    dividerColor: AppColors.border,
+
+    iconTheme: const IconThemeData(
+      color: AppColors.purple,
+    ),
+
+    textTheme: const TextTheme(
+      bodyLarge: TextStyle(
+        color: AppColors.textPrimary,
+      ),
+      bodyMedium: TextStyle(
+        color: AppColors.textPrimary,
+      ),
+      bodySmall: TextStyle(
+        color: AppColors.textSecondary,
+      ),
+      titleLarge: TextStyle(
+        color: AppColors.textPrimary,
+        fontWeight: FontWeight.bold,
+      ),
+      titleMedium: TextStyle(
+        color: AppColors.textPrimary,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: AppColors.surface,
+      hintStyle: const TextStyle(
+        color: AppColors.textSecondary,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(
+          color: AppColors.border,
+        ),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(
+          color: AppColors.border,
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(
+          color: AppColors.purple,
+          width: 1.5,
+        ),
+      ),
+    ),
   );
 }

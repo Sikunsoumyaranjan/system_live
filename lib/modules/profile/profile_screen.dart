@@ -1,20 +1,23 @@
 import 'package:flutter/material.dart';
 
+class ProfileColors {
+  static const Color pink = Color(0xFFFF4FA3);
+  static const Color purple = Color(0xFF9B6BFF);
+  static const Color navy = Color(0xFF25213B);
+  static const Color grey = Color(0xFF858096);
+  static const Color border = Color(0xFFECE5F5);
+  static const Color lightPurple = Color(0xFFF5F0FF);
+}
+
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
-  static const Color bg = Color(0xFF070619);
-  static const Color surface = Color(0xFF17132F);
-  static const Color pink = Color(0xFFFF27C8);
-  static const Color purple = Color(0xFF9B25FF);
-  static const Color blue = Color(0xFF00CFFF);
-  static const Color muted = Color(0xFFAAA6C5);
-
-  void _demoMessage(BuildContext context, String message) {
+  void _message(BuildContext context, String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$message - Demo only'),
-        backgroundColor: purple,
+        content: Text('$message • Demo only'),
+        backgroundColor: ProfileColors.navy,
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }
@@ -22,31 +25,36 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: bg,
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 25),
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 30),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'My Profile',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 25,
-                      fontWeight: FontWeight.bold,
+                  const Expanded(
+                    child: Text(
+                      'My Profile',
+                      style: TextStyle(
+                        color: ProfileColors.navy,
+                        fontSize: 25,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                   IconButton(
-                    onPressed: () => _demoMessage(context, 'Settings'),
-                    icon: const Icon(Icons.settings_outlined,
-                        color: Colors.white),
+                    onPressed: () => _message(context, 'Settings'),
+                    icon: const Icon(
+                      Icons.settings_outlined,
+                      color: ProfileColors.navy,
+                    ),
                   ),
                 ],
               ),
+
               const SizedBox(height: 25),
 
               Center(
@@ -54,57 +62,65 @@ class ProfileScreen extends StatelessWidget {
                   children: [
                     Container(
                       padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
+                      decoration: const BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: const LinearGradient(
-                          colors: [pink, purple, blue],
+                        gradient: LinearGradient(
+                          colors: [
+                            ProfileColors.pink,
+                            ProfileColors.purple,
+                          ],
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: purple.withOpacity(0.35),
-                            blurRadius: 22,
-                          ),
-                        ],
                       ),
                       child: const CircleAvatar(
-                        radius: 53,
-                        backgroundColor: surface,
+                        radius: 51,
+                        backgroundColor: ProfileColors.lightPurple,
                         child: Icon(
                           Icons.person_rounded,
-                          size: 58,
-                          color: Colors.white,
+                          size: 57,
+                          color: ProfileColors.purple,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 15),
+
+                    const SizedBox(height: 14),
+
                     const Text(
                       'SYSTEM LIVE User',
                       style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 21,
-                        fontWeight: FontWeight.bold,
+                        color: ProfileColors.navy,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
+
                     const SizedBox(height: 5),
+
                     const Text(
                       '@systemlive_user',
-                      style: TextStyle(color: muted, fontSize: 14),
+                      style: TextStyle(
+                        color: ProfileColors.grey,
+                        fontSize: 13,
+                      ),
                     ),
+
                     const SizedBox(height: 10),
+
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 13, vertical: 6),
+                        horizontal: 13,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
-                        color: purple.withOpacity(0.18),
+                        color: const Color(0xFFFFF0F6),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: const Text(
                         'DEMO ACCOUNT',
                         style: TextStyle(
-                          color: pink,
+                          color: ProfileColors.pink,
                           fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.7,
                         ),
                       ),
                     ),
@@ -117,20 +133,32 @@ class ProfileScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 18),
                 decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius: BorderRadius.circular(18),
+                  color: const Color(0xFFFFFBFE),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: ProfileColors.border,
+                  ),
                 ),
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    _ProfileStat(value: '1.2K', label: 'Followers'),
-                    _ProfileStat(value: '320', label: 'Following'),
-                    _ProfileStat(value: '8.5K', label: 'Likes'),
+                    _ProfileStat(
+                      value: '1.2K',
+                      label: 'Followers',
+                    ),
+                    _ProfileStat(
+                      value: '320',
+                      label: 'Following',
+                    ),
+                    _ProfileStat(
+                      value: '8.5K',
+                      label: 'Likes',
+                    ),
                   ],
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
 
               Row(
                 children: [
@@ -138,7 +166,10 @@ class ProfileScreen extends StatelessWidget {
                     child: _ActionButton(
                       title: 'Edit Profile',
                       icon: Icons.edit_outlined,
-                      onTap: () => _demoMessage(context, 'Edit Profile'),
+                      onTap: () => _message(
+                        context,
+                        'Edit Profile',
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -146,78 +177,86 @@ class ProfileScreen extends StatelessWidget {
                     child: _ActionButton(
                       title: 'Share Profile',
                       icon: Icons.share_outlined,
-                      onTap: () => _demoMessage(context, 'Share Profile'),
+                      onTap: () => _message(
+                        context,
+                        'Share Profile',
+                      ),
                     ),
                   ),
                 ],
               ),
 
-              const SizedBox(height: 28),
-              const Text(
-                'Creator Studio',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 19,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 30),
+
+              const _SectionTitle(title: 'Creator Studio'),
+
+              const SizedBox(height: 10),
 
               _MenuTile(
                 icon: Icons.video_library_outlined,
                 title: 'My Videos',
                 subtitle: 'Manage your uploaded videos',
-                onTap: () => _demoMessage(context, 'My Videos'),
+                onTap: () => _message(context, 'My Videos'),
               ),
+
               _MenuTile(
                 icon: Icons.live_tv_rounded,
                 title: 'My Live Streams',
                 subtitle: 'View your live streaming history',
-                onTap: () => _demoMessage(context, 'My Live Streams'),
+                onTap: () => _message(context, 'My Live Streams'),
               ),
+
               _MenuTile(
                 icon: Icons.account_balance_wallet_outlined,
                 title: 'Earnings',
                 subtitle: 'Check your creator earnings',
-                onTap: () => Navigator.pushReplacementNamed(
-                    context, '/wallet'),
+                onTap: () => _message(context, 'Creator Earnings'),
               ),
 
               const SizedBox(height: 25),
-              const Text(
-                'General',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 19,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 14),
+
+              const _SectionTitle(title: 'General'),
+
+              const SizedBox(height: 10),
 
               _MenuTile(
                 icon: Icons.settings_outlined,
                 title: 'Settings',
                 subtitle: 'Account and app preferences',
-                onTap: () => _demoMessage(context, 'Settings'),
+                onTap: () => _message(context, 'Settings'),
               ),
+
               _MenuTile(
                 icon: Icons.help_outline_rounded,
                 title: 'Help & Support',
                 subtitle: 'Get assistance',
-                onTap: () => _demoMessage(context, 'Help & Support'),
+                onTap: () => _message(context, 'Help & Support'),
               ),
+
               _MenuTile(
                 icon: Icons.info_outline_rounded,
                 title: 'About SYSTEM LIVE',
                 subtitle: 'App information',
-                onTap: () => _demoMessage(context, 'About SYSTEM LIVE'),
+                onTap: () => _message(context, 'About SYSTEM LIVE'),
               ),
 
-              const SizedBox(height: 20),
-              Center(
+              _MenuTile(
+                icon: Icons.logout_rounded,
+                title: 'Logout',
+                subtitle: 'Sign out of your account',
+                iconColor: ProfileColors.pink,
+                onTap: () => _message(context, 'Logout'),
+              ),
+
+              const SizedBox(height: 25),
+
+              const Center(
                 child: Text(
                   'SYSTEM LIVE • Version 1.0.0 Demo',
-                  style: TextStyle(color: muted.withOpacity(0.7), fontSize: 11),
+                  style: TextStyle(
+                    color: ProfileColors.grey,
+                    fontSize: 11,
+                  ),
                 ),
               ),
             ],
@@ -228,24 +267,53 @@ class ProfileScreen extends StatelessWidget {
   }
 }
 
+class _SectionTitle extends StatelessWidget {
+  final String title;
+
+  const _SectionTitle({required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      title,
+      style: const TextStyle(
+        color: ProfileColors.navy,
+        fontSize: 18,
+        fontWeight: FontWeight.w800,
+      ),
+    );
+  }
+}
+
 class _ProfileStat extends StatelessWidget {
   final String value;
   final String label;
 
-  const _ProfileStat({required this.value, required this.label});
+  const _ProfileStat({
+    required this.value,
+    required this.label,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Text(value,
-            style: const TextStyle(
-                color: Colors.white,
-                fontSize: 19,
-                fontWeight: FontWeight.bold)),
+        Text(
+          value,
+          style: const TextStyle(
+            color: ProfileColors.navy,
+            fontSize: 19,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
         const SizedBox(height: 5),
-        Text(label,
-            style: const TextStyle(color: Color(0xFFAAA6C5), fontSize: 12)),
+        Text(
+          label,
+          style: const TextStyle(
+            color: ProfileColors.grey,
+            fontSize: 11,
+          ),
+        ),
       ],
     );
   }
@@ -264,34 +332,45 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(13),
-          gradient: const LinearGradient(
-            colors: [Color(0xFF9B25FF), Color(0xFFFF27C8)],
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [
+                ProfileColors.pink,
+                ProfileColors.purple,
+              ],
+            ),
+            borderRadius: BorderRadius.circular(12),
           ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: Colors.white, size: 17),
-            const SizedBox(width: 7),
-            Flexible(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                color: Colors.white,
+                size: 17,
+              ),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -303,34 +382,57 @@ class _MenuTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+  final Color iconColor;
 
   const _MenuTile({
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.iconColor = ProfileColors.purple,
   });
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(vertical: 3),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 2,
+        vertical: 3,
+      ),
       onTap: onTap,
       leading: Container(
         height: 43,
         width: 43,
         decoration: BoxDecoration(
-          color: const Color(0xFF9B25FF).withOpacity(0.15),
+          color: ProfileColors.lightPurple,
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Icon(icon, color: const Color(0xFFFF27C8)),
+        child: Icon(
+          icon,
+          color: iconColor,
+          size: 21,
+        ),
       ),
-      title: Text(title,
-          style: const TextStyle(
-              color: Colors.white, fontWeight: FontWeight.w600)),
-      subtitle: Text(subtitle,
-          style: const TextStyle(color: Color(0xFFAAA6C5), fontSize: 11)),
-      trailing: const Icon(Icons.chevron_right, color: Color(0xFFAAA6C5)),
+      title: Text(
+        title,
+        style: const TextStyle(
+          color: ProfileColors.navy,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: const TextStyle(
+          color: ProfileColors.grey,
+          fontSize: 11,
+        ),
+      ),
+      trailing: const Icon(
+        Icons.chevron_right_rounded,
+        color: ProfileColors.grey,
+        size: 21,
+      ),
     );
   }
 }

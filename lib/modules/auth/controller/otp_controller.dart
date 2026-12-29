@@ -16,6 +16,10 @@ class OtpController extends GetxController {
 
   Timer? _timer;
 
+  static const Color pink = Color(0xFFFF4FA3);
+  static const Color purple = Color(0xFF9B6BFF);
+  static const Color navy = Color(0xFF25213B);
+
   String get cleanPhoneNumber {
     // Backend expects 10 digits, not +91XXXXXXXXXX.
     final value = phoneNumber.value.replaceAll(RegExp(r'\D'), '');
@@ -31,8 +35,7 @@ class OtpController extends GetxController {
   void onInit() {
     super.onInit();
 
-    phoneNumber.value =
-        Get.arguments?['phone']?.toString() ?? '';
+    phoneNumber.value = Get.arguments?['phone']?.toString() ?? '';
 
     startTimer();
   }
@@ -43,6 +46,7 @@ class OtpController extends GetxController {
 
   void startTimer() {
     _timer?.cancel();
+
     secondsRemaining.value = 30;
 
     _timer = Timer.periodic(
@@ -65,7 +69,9 @@ class OtpController extends GetxController {
     try {
       isResending.value = true;
 
-      await ApiService.sendOtp(phone: cleanPhoneNumber);
+      await ApiService.sendOtp(
+        phone: cleanPhoneNumber,
+      );
 
       otpController.clear();
       otp.value = '';
@@ -74,18 +80,30 @@ class OtpController extends GetxController {
 
       Get.snackbar(
         'OTP Requested',
-        'A new demo OTP request was created. Use 123456.',
+        'A new OTP request was created. Use 123456 for demo.',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: const Color(0xFF24152F),
-        colorText: Colors.white,
+        backgroundColor: const Color(0xFFF3EDFF),
+        colorText: navy,
+        borderRadius: 14,
+        margin: const EdgeInsets.all(14),
+        icon: const Icon(
+          Icons.check_circle_rounded,
+          color: purple,
+        ),
       );
     } catch (error) {
       Get.snackbar(
         'Resend Failed',
         error.toString(),
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: const Color(0xFF24152F),
-        colorText: Colors.white,
+        backgroundColor: const Color(0xFFFFEFF6),
+        colorText: navy,
+        borderRadius: 14,
+        margin: const EdgeInsets.all(14),
+        icon: const Icon(
+          Icons.error_outline_rounded,
+          color: pink,
+        ),
       );
     } finally {
       isResending.value = false;
@@ -101,8 +119,14 @@ class OtpController extends GetxController {
         'Incomplete OTP',
         'Please enter all 6 digits.',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: const Color(0xFF24152F),
-        colorText: Colors.white,
+        backgroundColor: const Color(0xFFFFEFF6),
+        colorText: navy,
+        borderRadius: 14,
+        margin: const EdgeInsets.all(14),
+        icon: const Icon(
+          Icons.info_outline_rounded,
+          color: pink,
+        ),
       );
       return;
     }
@@ -122,19 +146,45 @@ class OtpController extends GetxController {
           'Verified Successfully',
           'Your phone number has been verified.',
           snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: const Color(0xFF24152F),
-          colorText: Colors.white,
+          backgroundColor: const Color(0xFFF3EDFF),
+          colorText: navy,
+          borderRadius: 14,
+          margin: const EdgeInsets.all(14),
+          icon: const Icon(
+            Icons.verified_rounded,
+            color: purple,
+          ),
         );
 
         Get.offAllNamed('/home');
+      } else {
+        Get.snackbar(
+          'Verification Failed',
+          result['message']?.toString() ?? 'Please check your OTP and try again.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: const Color(0xFFFFEFF6),
+          colorText: navy,
+          borderRadius: 14,
+          margin: const EdgeInsets.all(14),
+          icon: const Icon(
+            Icons.error_outline_rounded,
+            color: pink,
+          ),
+        );
       }
     } catch (error) {
       Get.snackbar(
         'Verification Failed',
         error.toString(),
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: const Color(0xFF24152F),
-        colorText: Colors.white,
+        backgroundColor: const Color(0xFFFFEFF6),
+        colorText: navy,
+        borderRadius: 14,
+        margin: const EdgeInsets.all(14),
+        icon: const Icon(
+          Icons.error_outline_rounded,
+          color: pink,
+        ),
       );
     } finally {
       isLoading.value = false;
@@ -145,6 +195,7 @@ class OtpController extends GetxController {
   void onClose() {
     _timer?.cancel();
     otpController.dispose();
+
     super.onClose();
   }
 }
