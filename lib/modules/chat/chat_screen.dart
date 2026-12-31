@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:system_live/app/theme/app_theme.dart';
-
-import '../../core/constants/app_colors.dart';
+import 'package:system_live/core/constants/app_colors.dart';
+import 'package:system_live/services/chat_api_service.dart';
 import 'conversation_screen.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -12,121 +11,28 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
-  final TextEditingController searchController = TextEditingController();
+  final TextEditingController searchController =
+  TextEditingController();
 
   int selectedFilter = 0;
 
-  final List<String> filters = ['All', 'Unread', 'Groups'];
+  bool isLoading = true;
+  bool hasError = false;
 
-  final List<_ChatContact> contacts = [
-    _ChatContact(
-      name: 'Priya Sharma',
-      message: 'Hey! How are you? 😊',
-      time: '2 min',
-      avatar: 'P',
-      unread: 3,
-      online: true,
-    ),
-    _ChatContact(
-      name: 'Rahul Kumar',
-      message: 'Thanks for joining my live!',
-      time: '15 min',
-      avatar: 'R',
-      unread: 1,
-      online: true,
-    ),
-    _ChatContact(
-      name: 'Ananya Das',
-      message: 'That was an amazing stream ❤️',
-      time: '1 hr',
-      avatar: 'A',
-      unread: 0,
-      online: true,
-    ),
-    _ChatContact(
-      name: 'SYSTEM LIVE Family',
-      message: 'Rohit: Welcome everyone!',
-      time: '2 hr',
-      avatar: 'S',
-      unread: 5,
-      online: false,
-      isGroup: true,
-    ),
-    _ChatContact(
-      name: 'Sneha Patel',
-      message: 'Send me the gift details.',
-      time: 'Yesterday',
-      avatar: 'S',
-      unread: 0,
-      online: false,
-    ),
-    _ChatContact(
-      name: 'Amit Singh',
-      message: 'See you tomorrow!',
-      time: 'Yesterday',
-      avatar: 'A',
-      unread: 0,
-      online: false,
-    ),
+  String errorMessage = '';
+
+  List<Map<String, dynamic>> conversations = [];
+
+  final List<String> filters = [
+    'All',
+    'Unread',
+    'Groups',
   ];
 
-  final List<_ChatContact> onlineContacts = [
-    _ChatContact(
-      name: 'Priya',
-      message: '',
-      time: '',
-      avatar: 'P',
-      unread: 0,
-      online: true,
-    ),
-    _ChatContact(
-      name: 'Rahul',
-      message: '',
-      time: '',
-      avatar: 'R',
-      unread: 0,
-      online: true,
-    ),
-    _ChatContact(
-      name: 'Ananya',
-      message: '',
-      time: '',
-      avatar: 'A',
-      unread: 0,
-      online: true,
-    ),
-    _ChatContact(
-      name: 'Sneha',
-      message: '',
-      time: '',
-      avatar: 'S',
-      unread: 0,
-      online: true,
-    ),
-    _ChatContact(
-      name: 'Amit',
-      message: '',
-      time: '',
-      avatar: 'A',
-      unread: 0,
-      online: true,
-    ),
-  ];
-
-  List<_ChatContact> get filteredContacts {
-    final query = searchController.text.toLowerCase().trim();
-
-    return contacts.where((contact) {
-      final matchesSearch = contact.name.toLowerCase().contains(query);
-
-      final matchesFilter = switch (selectedFilter) {
-        1 => contact.unread > 0,
-        2 => contact.isGroup,
-        _ => true,
-      };
-
-      return matchesSearch && matchesFilter;
-    }).toList();
+  @override
+  void initState() {
+    super.initState();
+    loadConversations();
   }
 
   @override
@@ -135,20 +41,170 @@ class _ChatScreenState extends State<ChatScreen> {
     super.dispose();
   }
 
-  void openConversation(_ChatContact contact) {
-    Navigator.push(
+  // ==========================================
+  // LOAD CONVERSATIONS FROM BACKEND
+  // ==========================================
+
+  Future<void> loadConversations() async {
+    if (!mounted) return;
+
+    setState(() {
+      isLoading = true;
+      hasError = false;
+      errorMessage = '';
+    });
+
+    try {
+      final result =
+      await ChatApiService.getConversations();
+
+      if (!mounted) return;
+
+      setState(() {
+        conversations = result;
+        isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+        hasError = true;
+        errorMessage = error.toString();
+      });
+
+      debugPrint('Chat loading error: $error');
+    }
+  }
+
+  // ==========================================
+  // DATA HELPERS
+  // ==========================================
+
+  String contactName(Map<String, dynamic> chat) {
+    return (chat['display_name'] ??
+        chat['title'] ??
+        'SYSTEM LIVE User')
+        .toString();
+  }
+
+  String lastMessage(Map<String, dynamic> chat) {
+    final message = chat['last_message'];
+
+    if (message == null ||
+        message.toString().trim().isEmpty) {
+      return 'Start a conversation';
+    }
+
+    return message.toString();
+  }
+
+  int unreadCount(Map<String, dynamic> chat) {
+    return int.tryParse(
+      (chat['unread_count'] ?? 0).toString(),
+    ) ??
+        0;
+  }
+
+  int conversationId(Map<String, dynamic> chat) {
+    return int.tryParse(
+      (chat['id'] ?? 0).toString(),
+    ) ??
+        0;
+  }
+
+  bool isGroup(Map<String, dynamic> chat) {
+    return chat['conversation_type'] == 'group';
+  }
+
+  String formatTime(dynamic value) {
+    if (value == null) return '';
+
+    try {
+      final date = DateTime.parse(value.toString()).toLocal();
+      final now = DateTime.now();
+
+      if (date.year == now.year &&
+          date.month == now.month &&
+          date.day == now.day) {
+        final hour = date.hour % 12 == 0
+            ? 12
+            : date.hour % 12;
+
+        final minute =
+        date.minute.toString().padLeft(2, '0');
+
+        final period = date.hour >= 12 ? 'PM' : 'AM';
+
+        return '$hour:$minute $period';
+      }
+
+      return '${date.day}/${date.month}/${date.year}';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  // ==========================================
+  // FILTER CONVERSATIONS
+  // ==========================================
+
+  List<Map<String, dynamic>> get filteredConversations {
+    final query =
+    searchController.text.trim().toLowerCase();
+
+    return conversations.where((chat) {
+      final name = contactName(chat).toLowerCase();
+      final message = lastMessage(chat).toLowerCase();
+
+      final matchesSearch =
+          name.contains(query) || message.contains(query);
+
+      final matchesFilter = switch (selectedFilter) {
+        1 => unreadCount(chat) > 0,
+        2 => isGroup(chat),
+        _ => true,
+      };
+
+      return matchesSearch && matchesFilter;
+    }).toList();
+  }
+
+  // ==========================================
+  // OPEN CONVERSATION
+  // ==========================================
+
+  Future<void> openConversation(
+      Map<String, dynamic> chat,
+      ) async {
+    final id = conversationId(chat);
+
+    if (id <= 0) {
+      _showMessage('Invalid conversation ID.');
+      return;
+    }
+
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => ConversationScreen(
-          name: contact.name,
-          avatar: contact.avatar,
-          isGroup: contact.isGroup,
+          conversationId: id,
+          name: contactName(chat),
+          isGroup: isGroup(chat),
         ),
       ),
     );
+
+    if (mounted) {
+      loadConversations();
+    }
   }
 
-  void showDemoMessage(String message) {
+  // ==========================================
+  // MESSAGE
+  // ==========================================
+
+  void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -158,8 +214,14 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  // ==========================================
+  // MAIN UI
+  // ==========================================
+
   @override
   Widget build(BuildContext context) {
+    final items = filteredConversations;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -167,18 +229,25 @@ class _ChatScreenState extends State<ChatScreen> {
           children: [
             _buildHeader(),
             _buildSearchBar(),
-            _buildOnlineSection(),
             _buildFilterTabs(),
-            Expanded(child: _buildConversationList()),
+            Expanded(
+              child: _buildConversationBody(items),
+            ),
           ],
         ),
       ),
     );
   }
 
+  // ==========================================
+  // HEADER
+  // ==========================================
+
   Widget _buildHeader() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+      padding: const EdgeInsets.fromLTRB(
+        20, 18, 20, 16,
+      ),
       child: Row(
         children: [
           const Expanded(
@@ -190,7 +259,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   style: TextStyle(
                     color: AppColors.textPrimary,
                     fontSize: 27,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
                 SizedBox(height: 5),
@@ -205,248 +274,219 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ),
           _headerButton(
-            Icons.edit_square,
-                () => showDemoMessage('New chat will be available soon.'),
-          ),
-          const SizedBox(width: 10),
-          _headerButton(
-            Icons.group_add_outlined,
-                () => showDemoMessage('Create group will be available soon.'),
+            Icons.refresh_rounded,
+            loadConversations,
           ),
         ],
       ),
     );
   }
 
-  Widget _headerButton(IconData icon, VoidCallback onTap) {
+  Widget _headerButton(
+      IconData icon,
+      VoidCallback onTap,
+      ) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
         width: 43,
         height: 43,
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: AppColors.lightPink,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(
+            color: AppColors.border,
+          ),
         ),
         child: Icon(
           icon,
           color: AppColors.purple,
-          size: 20,
+          size: 21,
         ),
       ),
     );
   }
 
+  // ==========================================
+  // SEARCH
+  // ==========================================
+
   Widget _buildSearchBar() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 20,
+      ),
       child: Container(
         height: 49,
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(
+            color: AppColors.border,
+          ),
         ),
         child: TextField(
           controller: searchController,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 14,
-          ),
           onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             hintText: 'Search conversations...',
-            hintStyle: TextStyle(
-              color: AppColors.muted,
+            hintStyle: const TextStyle(
+              color: AppColors.textSecondary,
               fontSize: 13,
             ),
-            prefixIcon: Icon(
+            prefixIcon: const Icon(
               Icons.search_rounded,
-              color: AppColors.pink,
+              color: AppColors.purple,
+            ),
+            suffixIcon: searchController.text.isEmpty
+                ? null
+                : IconButton(
+              onPressed: () {
+                searchController.clear();
+                setState(() {});
+              },
+              icon: const Icon(
+                Icons.close_rounded,
+                color: AppColors.textSecondary,
+              ),
             ),
             border: InputBorder.none,
-            contentPadding: EdgeInsets.symmetric(vertical: 14),
+            contentPadding: const EdgeInsets.symmetric(
+              vertical: 14,
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildOnlineSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 14),
-          child: Row(
-            children: [
-              const Text(
-                'Online Friends',
-                style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
+  // ==========================================
+  // FILTER TABS
+  // ==========================================
+
+  Widget _buildFilterTabs() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        20, 20, 20, 12,
+      ),
+      child: Row(
+        children: List.generate(
+          filters.length,
+              (index) {
+            final selected = selectedFilter == index;
+
+            return GestureDetector(
+              onTap: () {
+                setState(() {
+                  selectedFilter = index;
+                });
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                margin: const EdgeInsets.only(right: 10),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 3,
+                  horizontal: 20,
+                  vertical: 9,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.lightPink,
-                  borderRadius: BorderRadius.circular(20),
+                  gradient: selected
+                      ? AppColors.brandGradient
+                      : null,
+                  color: selected
+                      ? null
+                      : AppColors.surface,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(
+                    color: selected
+                        ? Colors.transparent
+                        : AppColors.border,
+                  ),
                 ),
                 child: Text(
-                  '${onlineContacts.length} online',
-                  style: const TextStyle(
-                    color: AppColors.pink,
-                    fontSize: 10,
+                  filters[index],
+                  style: TextStyle(
+                    color: selected
+                        ? Colors.white
+                        : AppColors.textSecondary,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
-            ],
-          ),
+            );
+          },
         ),
-        SizedBox(
-          height: 91,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 15),
-            itemCount: onlineContacts.length,
-            itemBuilder: (context, index) {
-              final contact = onlineContacts[index];
-
-              return GestureDetector(
-                onTap: () => openConversation(contact),
-                child: SizedBox(
-                  width: 72,
-                  child: Column(
-                    children: [
-                      _buildAvatar(
-                        contact.avatar,
-                        size: 53,
-                        online: true,
-                      ),
-                      const SizedBox(height: 7),
-                      Text(
-                        contact.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildFilterTabs() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-      child: Row(
-        children: List.generate(filters.length, (index) {
-          final selected = selectedFilter == index;
-
-          return GestureDetector(
-            onTap: () {
-              setState(() => selectedFilter = index);
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              margin: const EdgeInsets.only(right: 10),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 9,
-              ),
-              decoration: BoxDecoration(
-                gradient: selected ? AppColors.brandGradient : null,
-                color: selected ? null : AppColors.surface,
-                borderRadius: BorderRadius.circular(22),
-                border: selected
-                    ? null
-                    : Border.all(color: AppColors.border),
-              ),
-              child: Text(
-                filters[index],
-                style: TextStyle(
-                  color: selected ? Colors.white : AppColors.textSecondary,
-                  fontSize: 12,
-                  fontWeight:
-                  selected ? FontWeight.bold : FontWeight.normal,
-                ),
-              ),
-            ),
-          );
-        }),
       ),
     );
   }
 
-  Widget _buildConversationList() {
-    final items = filteredContacts;
+  // ==========================================
+  // BODY
+  // ==========================================
 
-    if (items.isEmpty) {
+  Widget _buildConversationBody(
+      List<Map<String, dynamic>> items,
+      ) {
+    if (isLoading && conversations.isEmpty) {
       return const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.chat_bubble_outline_rounded,
-              color: AppColors.muted,
-              size: 42,
-            ),
-            SizedBox(height: 12),
-            Text(
-              'No conversations found',
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 14,
-              ),
-            ),
-          ],
+        child: CircularProgressIndicator(
+          color: AppColors.purple,
         ),
       );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(20, 5, 20, 20),
-      itemCount: items.length,
-      separatorBuilder: (_, __) => const Divider(
-        color: AppColors.border,
-        height: 1,
-        indent: 75,
+    if (hasError && conversations.isEmpty) {
+      return _buildErrorState();
+    }
+
+    if (items.isEmpty) {
+      return _buildEmptyState();
+    }
+
+    return RefreshIndicator(
+      color: AppColors.pink,
+      onRefresh: loadConversations,
+      child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          20, 5, 20, 20,
+        ),
+        itemCount: items.length,
+        separatorBuilder: (_, __) => const Divider(
+          color: AppColors.border,
+          height: 1,
+          indent: 68,
+        ),
+        itemBuilder: (context, index) {
+          return _buildConversationTile(items[index]);
+        },
       ),
-      itemBuilder: (context, index) {
-        return _buildConversationTile(items[index]);
-      },
     );
   }
 
-  Widget _buildConversationTile(_ChatContact contact) {
+  // ==========================================
+  // CONVERSATION TILE
+  // ==========================================
+
+  Widget _buildConversationTile(
+      Map<String, dynamic> chat,
+      ) {
+    final name = contactName(chat);
+    final unread = unreadCount(chat);
+    final group = isGroup(chat);
+
     return InkWell(
-      onTap: () => openConversation(contact),
-      borderRadius: BorderRadius.circular(15),
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => openConversation(chat),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 13),
+        padding: const EdgeInsets.symmetric(
+          vertical: 13,
+        ),
         child: Row(
           children: [
             _buildAvatar(
-              contact.avatar,
-              size: 53,
-              online: contact.online,
-              isGroup: contact.isGroup,
+              name,
+              isGroup: group,
             ),
             const SizedBox(width: 13),
             Expanded(
@@ -454,18 +494,18 @@ class _ChatScreenState extends State<ChatScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    contact.name,
+                    name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: AppColors.textPrimary,
                       fontSize: 14,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    contact.message,
+                    lastMessage(chat),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -481,27 +521,32 @@ class _ChatScreenState extends State<ChatScreen> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  contact.time,
+                  formatTime(
+                    chat['last_message_time'] ??
+                        chat['updated_at'],
+                  ),
                   style: const TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 10,
                   ),
                 ),
                 const SizedBox(height: 8),
-                if (contact.unread > 0)
+                if (unread > 0)
                   Container(
                     constraints: const BoxConstraints(
                       minWidth: 20,
                       minHeight: 20,
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                    ),
                     decoration: const BoxDecoration(
                       gradient: AppColors.brandGradient,
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
                     child: Text(
-                      '${contact.unread}',
+                      unread > 99 ? '99+' : '$unread',
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 10,
@@ -517,79 +562,139 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  // ==========================================
+  // AVATAR
+  // ==========================================
+
   Widget _buildAvatar(
-      String letter, {
-        double size = 50,
-        bool online = false,
+      String name, {
         bool isGroup = false,
       }) {
-    return Stack(
-      children: [
-        Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              colors: [
-                AppColors.pink,
-                AppColors.purple,
-                AppColors.blue,
-              ],
-            ),
-            border: Border.all(
-              color: AppColors.lightPurple,
-              width: 2,
-            ),
+    final initial = name.trim().isEmpty
+        ? '?'
+        : name.trim()[0].toUpperCase();
+
+    return Container(
+      width: 53,
+      height: 53,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: AppColors.brandGradient,
+        border: Border.all(
+          color: AppColors.border,
+          width: 1.5,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: isGroup
+          ? const Icon(
+        Icons.groups_rounded,
+        color: Colors.white,
+        size: 25,
+      )
+          : Text(
+        initial,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 21,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  // ==========================================
+  // EMPTY STATE
+  // ==========================================
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.chat_bubble_outline_rounded,
+            color: AppColors.purple,
+            size: 48,
           ),
-          alignment: Alignment.center,
-          child: Text(
-            letter,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: size * 0.38,
+          const SizedBox(height: 12),
+          Text(
+            searchController.text.isNotEmpty
+                ? 'No matching conversations'
+                : 'No conversations yet',
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 15,
               fontWeight: FontWeight.bold,
             ),
           ),
-        ),
-        if (online && !isGroup)
-          Positioned(
-            right: 1,
-            bottom: 1,
-            child: Container(
-              width: 13,
-              height: 13,
-              decoration: BoxDecoration(
-                color: AppColors.success,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: AppColors.background,
-                  width: 2,
-                ),
-              ),
+          const SizedBox(height: 6),
+          const Text(
+            'Your conversations will appear here.',
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12,
             ),
           ),
-      ],
+          const SizedBox(height: 14),
+          TextButton(
+            onPressed: loadConversations,
+            child: const Text('Refresh'),
+          ),
+        ],
+      ),
     );
   }
-}
 
-class _ChatContact {
-  final String name;
-  final String message;
-  final String time;
-  final String avatar;
-  final int unread;
-  final bool online;
-  final bool isGroup;
+  // ==========================================
+  // ERROR STATE
+  // ==========================================
 
-  const _ChatContact({
-    required this.name,
-    required this.message,
-    required this.time,
-    required this.avatar,
-    required this.unread,
-    required this.online,
-    this.isGroup = false,
-  });
+  Widget _buildErrorState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(25),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.cloud_off_rounded,
+              color: AppColors.purple,
+              size: 48,
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'Unable to load conversations',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              errorMessage,
+              textAlign: TextAlign.center,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 11,
+              ),
+            ),
+            const SizedBox(height: 15),
+            ElevatedButton(
+              onPressed: loadConversations,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.purple,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Try Again'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

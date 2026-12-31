@@ -19,7 +19,8 @@
     "jsonwebtoken": "^9.0.3",
     "livekit-server-sdk": "^2.21.0",
     "morgan": "^1.12.1",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "socket.io": "^4.8.4"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"

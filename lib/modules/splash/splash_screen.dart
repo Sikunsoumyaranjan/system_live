@@ -21,7 +21,7 @@ class _SplashScreenState extends State<SplashScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _homeTimer = Timer(const Duration(seconds: 2), () {
-        if (mounted) Get.offNamed(AppRoutes.home);
+        if (mounted) Get.offNamed(AppRoutes.onboarding);
       });
     });
   }

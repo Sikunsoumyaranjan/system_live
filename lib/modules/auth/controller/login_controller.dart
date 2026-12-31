@@ -3,13 +3,12 @@ import 'package:get/get.dart';
 import 'package:system_live/services/api_services.dart';
 
 class LoginController extends GetxController {
-  final TextEditingController phoneController = TextEditingController();
+  static const bool previewEnabled = true;
+
+  final TextEditingController phoneController =
+  TextEditingController();
 
   final RxBool isLoading = false.obs;
-
-  static const Color pink = Color(0xFFFF4FA3);
-  static const Color purple = Color(0xFF9B6BFF);
-  static const Color navy = Color(0xFF25213B);
 
   bool isValidIndianMobile(String phone) {
     return RegExp(r'^[6-9][0-9]{9}$').hasMatch(phone);
@@ -41,21 +40,26 @@ class LoginController extends GetxController {
     try {
       isLoading.value = true;
 
-      final result = await ApiService.sendOtp(phone: phone);
+      final result = await ApiService.sendOtp(
+        phone: phone,
+      );
 
       if (result['success'] == true) {
         Get.toNamed(
           '/otp',
           arguments: {
             'phone': '+91$phone',
+            'preview': false,
+            'offlineMode': result['offlineMode'] == true,
           },
         );
-      } else {
-        showError(
-          'OTP Request Failed',
-          result['message']?.toString() ??
-              'Unable to send OTP. Please try again.',
-        );
+
+        if (result['offlineMode'] == true) {
+          showInfo(
+            'Offline Demo Mode',
+            'Server unavailable. Use demo OTP 123456.',
+          );
+        }
       }
     } catch (error) {
       showError(
@@ -67,20 +71,35 @@ class LoginController extends GetxController {
     }
   }
 
+  void openPreviewOtp() {
+    Get.toNamed(
+      '/otp',
+      arguments: {
+        'phone': '+91 9999999999',
+        'preview': true,
+        'offlineMode': true,
+      },
+    );
+  }
+
+  void showInfo(String title, String message) {
+    Get.snackbar(
+      title,
+      message,
+      backgroundColor: const Color(0xFF24152F),
+      colorText: Colors.white,
+      snackPosition: SnackPosition.BOTTOM,
+      duration: const Duration(seconds: 4),
+    );
+  }
+
   void showError(String title, String message) {
     Get.snackbar(
       title,
       message,
-      backgroundColor: const Color(0xFFFFEFF6),
-      colorText: navy,
+      backgroundColor: const Color(0xFF24152F),
+      colorText: Colors.white,
       snackPosition: SnackPosition.BOTTOM,
-      borderRadius: 14,
-      margin: const EdgeInsets.all(14),
-      icon: const Icon(
-        Icons.error_outline_rounded,
-        color: pink,
-      ),
-      duration: const Duration(seconds: 3),
     );
   }
 

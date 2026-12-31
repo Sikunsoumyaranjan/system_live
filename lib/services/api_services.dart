@@ -4,12 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 class ApiService {
-  // ==========================================
   // SERVER CONFIGURATION
-  // ==========================================
-
-  // Replace this IP with your PC's current IPv4 address.
-  // Android phone and PC must use the same Wi-Fi network.
   static const String baseUrl = 'http://192.168.1.7:5000';
 
   static const Duration requestTimeout = Duration(seconds: 20);
@@ -17,11 +12,10 @@ class ApiService {
   static const FlutterSecureStorage storage =
   FlutterSecureStorage();
 
-  // ==========================================
-  // SEND OTP
-  // POST /api/auth/send-otp
-  // ==========================================
+  // OFFLINE DEMO CONFIGURATION
+  static const String offlineDemoOtp = '123456';
 
+  // SEND OTP
   static Future<Map<String, dynamic>> sendOtp({
     required String phone,
   }) async {
@@ -41,11 +35,7 @@ class ApiService {
     return _handleResponse(response);
   }
 
-  // ==========================================
   // VERIFY OTP
-  // POST /api/auth/verify-otp
-  // ==========================================
-
   static Future<Map<String, dynamic>> verifyOtp({
     required String phone,
     required String otp,
@@ -66,7 +56,7 @@ class ApiService {
 
     final data = _handleResponse(response);
 
-    // Save JWT token after successful verification.
+    // SAVE JWT TOKEN
     final token = data['token'];
 
     if (token is! String || token.isEmpty) {
@@ -80,14 +70,24 @@ class ApiService {
       value: token,
     );
 
+    // SAVE USER ID
+    final user = data['user'];
+
+    if (user is Map) {
+      final userId = user['id'];
+
+      if (userId != null) {
+        await storage.write(
+          key: 'user_id',
+          value: userId.toString(),
+        );
+      }
+    }
+
     return data;
   }
 
-  // ==========================================
   // GET HOME DATA
-  // GET /api/home
-  // ==========================================
-
   static Future<Map<String, dynamic>> getHome() async {
     final response = await http
         .get(
@@ -102,20 +102,17 @@ class ApiService {
     return _handleResponse(response);
   }
 
-  // ==========================================
   // GET AUTHENTICATION TOKEN
-  // ==========================================
-
   static Future<String?> getToken() async {
-    return await storage.read(
-      key: 'auth_token',
-    );
+    return storage.read(key: 'auth_token');
   }
 
-  // ==========================================
-  // AUTHENTICATED REQUEST HEADERS
-  // ==========================================
+  // GET CURRENT USER ID
+  static Future<String?> getCurrentUserId() async {
+    return storage.read(key: 'user_id');
+  }
 
+  // AUTHENTICATED REQUEST HEADERS
   static Future<Map<String, String>> getAuthHeaders() async {
     final token = await getToken();
 
@@ -127,21 +124,13 @@ class ApiService {
     };
   }
 
-  // ==========================================
-  // CLEAR TOKEN / LOGOUT
-  // ==========================================
-
+  // CLEAR LOGIN DATA
   static Future<void> clearToken() async {
-    await storage.delete(
-      key: 'auth_token',
-    );
+    await storage.delete(key: 'auth_token');
+    await storage.delete(key: 'user_id');
   }
 
-  // ==========================================
   // CHECK SERVER CONNECTION
-  // GET /api/health
-  // ==========================================
-
   static Future<Map<String, dynamic>> checkServer() async {
     final response = await http
         .get(
@@ -155,10 +144,7 @@ class ApiService {
     return _handleResponse(response);
   }
 
-  // ==========================================
   // COMMON RESPONSE HANDLER
-  // ==========================================
-
   static Map<String, dynamic> _handleResponse(
       http.Response response,
       ) {

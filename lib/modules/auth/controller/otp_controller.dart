@@ -5,9 +5,10 @@ import 'package:get/get.dart';
 import 'package:system_live/services/api_services.dart';
 
 class OtpController extends GetxController {
-  static const previewEnabled = bool.fromEnvironment('OTP_UI_PREVIEW');
+  static const bool previewEnabled = true;
 
-  final otpController = TextEditingController();
+  final TextEditingController otpController =
+  TextEditingController();
 
   final otp = ''.obs;
   final secondsRemaining = 30.obs;
@@ -16,16 +17,16 @@ class OtpController extends GetxController {
 
   final phoneNumber = ''.obs;
 
-  Timer? _timer;
+  // Compatibility with your existing OTP screen.
   bool isPreview = false;
 
-  static const Color pink = Color(0xFFFF4FA3);
-  static const Color purple = Color(0xFF9B6BFF);
-  static const Color navy = Color(0xFF25213B);
+  bool isOfflineMode = false;
+
+  Timer? _timer;
 
   String get cleanPhoneNumber {
-    // Backend expects 10 digits, not +91XXXXXXXXXX.
-    final value = phoneNumber.value.replaceAll(RegExp(r'\D'), '');
+    final value =
+    phoneNumber.value.replaceAll(RegExp(r'\D'), '');
 
     if (value.length == 12 && value.startsWith('91')) {
       return value.substring(2);
@@ -39,11 +40,18 @@ class OtpController extends GetxController {
     super.onInit();
 
     final arguments = Get.arguments;
+
     if (arguments is Map) {
-      phoneNumber.value = arguments['phone']?.toString() ?? '';
-      isPreview = previewEnabled && arguments['preview'] == true;
+      phoneNumber.value =
+          arguments['phone']?.toString() ?? '';
+
+      isPreview = arguments['preview'] == true;
+
+      isOfflineMode =
+          arguments['offlineMode'] == true;
     }
-    if (!isPreview) startTimer();
+
+    startTimer();
   }
 
   void onOtpChanged(String value) {
@@ -55,24 +63,53 @@ class OtpController extends GetxController {
 
     secondsRemaining.value = 30;
 
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (secondsRemaining.value > 0) {
-        secondsRemaining.value--;
-      } else {
-        timer.cancel();
-      }
-    });
+    _timer = Timer.periodic(
+      const Duration(seconds: 1),
+          (timer) {
+        if (secondsRemaining.value > 0) {
+          secondsRemaining.value--;
+        } else {
+          timer.cancel();
+        }
+      },
+    );
   }
 
+  // ==========================================
+  // RESEND OTP
+  // ==========================================
+
   Future<void> resendOtp() async {
-    if (isPreview || secondsRemaining.value > 0 || isResending.value) {
+    if (secondsRemaining.value > 0 ||
+        isResending.value) {
+      return;
+    }
+
+    if (isPreview) {
+      otpController.clear();
+      otp.value = '';
+      startTimer();
+
+      Get.snackbar(
+        'Preview Mode',
+        'Use demo OTP 123456.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFF24152F),
+        colorText: Colors.white,
+      );
+
       return;
     }
 
     try {
       isResending.value = true;
 
-      await ApiService.sendOtp(phone: cleanPhoneNumber);
+      final result = await ApiService.sendOtp(
+        phone: cleanPhoneNumber,
+      );
+
+      isOfflineMode =
+          result['offlineMode'] == true;
 
       otpController.clear();
       otp.value = '';
@@ -80,50 +117,70 @@ class OtpController extends GetxController {
       startTimer();
 
       Get.snackbar(
-        'OTP Requested',
-        'A new OTP request was created. Use 123456 for demo.',
+        isOfflineMode
+            ? 'Offline Demo OTP'
+            : 'OTP Requested',
+        isOfflineMode
+            ? 'Use demo OTP 123456.'
+            : 'OTP request sent successfully.',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: const Color(0xFFF3EDFF),
-        colorText: navy,
-        borderRadius: 14,
-        margin: const EdgeInsets.all(14),
-        icon: const Icon(Icons.check_circle_rounded, color: purple),
+        backgroundColor: const Color(0xFF24152F),
+        colorText: Colors.white,
       );
     } catch (error) {
       Get.snackbar(
         'Resend Failed',
         error.toString(),
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: const Color(0xFFFFEFF6),
-        colorText: navy,
-        borderRadius: 14,
-        margin: const EdgeInsets.all(14),
-        icon: const Icon(Icons.error_outline_rounded, color: pink),
+        backgroundColor: const Color(0xFF24152F),
+        colorText: Colors.white,
       );
     } finally {
       isResending.value = false;
     }
   }
 
+  // ==========================================
+  // VERIFY OTP
+  // ==========================================
+
   Future<void> verifyOtp() async {
-    if (isPreview) return;
     final enteredOtp = otp.value.trim();
 
-    if (enteredOtp.length != 6 || !RegExp(r'^\d{6}$').hasMatch(enteredOtp)) {
+    if (enteredOtp.length != 6 ||
+        !RegExp(r'^\d{6}$').hasMatch(enteredOtp)) {
       Get.snackbar(
         'Incomplete OTP',
         'Please enter all 6 digits.',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: const Color(0xFFFFEFF6),
-        colorText: navy,
-        borderRadius: 14,
-        margin: const EdgeInsets.all(14),
-        icon: const Icon(Icons.info_outline_rounded, color: pink),
+        backgroundColor: const Color(0xFF24152F),
+        colorText: Colors.white,
       );
+
       return;
     }
 
     if (isLoading.value) return;
+
+    FocusManager.instance.primaryFocus?.unfocus();
+
+    // Preview mode: no server request.
+    if (isPreview) {
+      if (enteredOtp != ApiService.offlineDemoOtp) {
+        Get.snackbar(
+          'Invalid Demo OTP',
+          'For preview, enter 123456.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: const Color(0xFF24152F),
+          colorText: Colors.white,
+        );
+
+        return;
+      }
+
+      Get.offAllNamed('/home');
+      return;
+    }
 
     try {
       isLoading.value = true;
@@ -134,41 +191,30 @@ class OtpController extends GetxController {
       );
 
       if (result['success'] == true) {
+        final offline =
+            result['offlineMode'] == true;
+
         Get.snackbar(
-          'Verified Successfully',
-          'Your phone number has been verified.',
+          offline
+              ? 'Demo Verification Successful'
+              : 'Verified Successfully',
+          offline
+              ? 'SYSTEM LIVE offline demo mode activated.'
+              : 'Your phone number has been verified.',
           snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: const Color(0xFFF3EDFF),
-          colorText: navy,
-          borderRadius: 14,
-          margin: const EdgeInsets.all(14),
-          icon: const Icon(Icons.verified_rounded, color: purple),
+          backgroundColor: const Color(0xFF24152F),
+          colorText: Colors.white,
         );
 
         Get.offAllNamed('/home');
-      } else {
-        Get.snackbar(
-          'Verification Failed',
-          result['message']?.toString() ??
-              'Please check your OTP and try again.',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: const Color(0xFFFFEFF6),
-          colorText: navy,
-          borderRadius: 14,
-          margin: const EdgeInsets.all(14),
-          icon: const Icon(Icons.error_outline_rounded, color: pink),
-        );
       }
     } catch (error) {
       Get.snackbar(
         'Verification Failed',
         error.toString(),
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: const Color(0xFFFFEFF6),
-        colorText: navy,
-        borderRadius: 14,
-        margin: const EdgeInsets.all(14),
-        icon: const Icon(Icons.error_outline_rounded, color: pink),
+        backgroundColor: const Color(0xFF24152F),
+        colorText: Colors.white,
       );
     } finally {
       isLoading.value = false;
@@ -179,7 +225,6 @@ class OtpController extends GetxController {
   void onClose() {
     _timer?.cancel();
     otpController.dispose();
-
     super.onClose();
   }
 }
