@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:system_live/services/api_services.dart';
 import 'package:system_live/core/constants/app_colors.dart';
+import 'package:system_live/modules/home/search_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -21,9 +22,6 @@ class _HomeScreenState extends State<HomeScreen> {
   int currentBanner = 0;
   bool isLoading = false;
   String searchQuery = '';
-
-  final TextEditingController searchController =
-  TextEditingController();
 
   final PageController bannerController = PageController();
   Timer? bannerTimer;
@@ -113,7 +111,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     bannerTimer?.cancel();
     bannerController.dispose();
-    searchController.dispose();
     super.dispose();
   }
 
@@ -159,8 +156,6 @@ class _HomeScreenState extends State<HomeScreen> {
         .toString();
   }
 
-  // UPDATED: SUPPORTS BACKEND host_image FIELD
-
   String creatorImage(Map<String, dynamic> creator) {
     return (creator['host_image'] ??
         creator['image_url'] ??
@@ -174,8 +169,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String creatorTitle(Map<String, dynamic> creator) {
-    return (creator['title'] ??
-        'Join the live conversation')
+    return (creator['title'] ?? 'Join the live conversation')
         .toString();
   }
 
@@ -201,207 +195,24 @@ class _HomeScreenState extends State<HomeScreen> {
     return count.toString();
   }
 
-  // SEARCH CREATORS
+  // OPEN SEPARATE SEARCH PAGE
 
-  void _openSearch() {
-    searchController.clear();
-
-    showDialog(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, refreshDialog) {
-            final query =
-            searchController.text.trim().toLowerCase();
-
-            final suggestions = liveCreators.where((creator) {
-              final name = creatorName(creator).toLowerCase();
-              final title = creatorTitle(creator).toLowerCase();
-
-              return query.isNotEmpty &&
-                  (name.contains(query) ||
-                      title.contains(query));
-            }).toList();
-
-            return AlertDialog(
-              backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              title: const Text(
-                'Search Creators',
-                style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 18,
-                ),
-              ),
-              content: SizedBox(
-                width: double.maxFinite,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: searchController,
-                      autofocus: true,
-                      onChanged: (_) => refreshDialog(() {}),
-                      decoration: InputDecoration(
-                        hintText: 'Search by creator name...',
-                        prefixIcon: const Icon(
-                          Icons.search_rounded,
-                          color: AppColors.purple,
-                        ),
-                        suffixIcon: IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () {
-                            searchController.clear();
-                            refreshDialog(() {});
-                          },
-                        ),
-                        filled: true,
-                        fillColor: AppColors.surface,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(13),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(13),
-                          borderSide: const BorderSide(
-                            color: AppColors.border,
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(13),
-                          borderSide: const BorderSide(
-                            color: AppColors.purple,
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    if (query.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: Text(
-                          'Start typing to find creators',
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 13,
-                          ),
-                        ),
-                      )
-                    else if (suggestions.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: Text(
-                          'No creators found',
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      )
-                    else
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxHeight: 280,
-                        ),
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          itemCount: suggestions.length,
-
-                          // NO BLACK DIVIDER LINES
-                          separatorBuilder: (_, __) =>
-                          const SizedBox(height: 8),
-
-                          itemBuilder: (context, index) {
-                            final creator = suggestions[index];
-
-                            return ListTile(
-                              contentPadding:
-                              const EdgeInsets.symmetric(
-                                horizontal: 4,
-                              ),
-                              leading: _suggestionAvatar(creator),
-                              title: Text(
-                                creatorName(creator),
-                                style: const TextStyle(
-                                  color: AppColors.textPrimary,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13,
-                                ),
-                              ),
-                              subtitle: Text(
-                                creatorTitle(creator),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                              trailing: const Icon(
-                                Icons.arrow_forward_ios_rounded,
-                                size: 14,
-                                color: AppColors.purple,
-                              ),
-                              onTap: () {
-                                setState(() {
-                                  searchQuery =
-                                      creatorName(creator).toLowerCase();
-                                  selectedFilter = 0;
-                                });
-
-                                Navigator.pop(dialogContext);
-                              },
-                            );
-                          },
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    setState(() => searchQuery = '');
-                    Navigator.pop(dialogContext);
-                  },
-                  child: const Text(
-                    'Clear',
-                    style: TextStyle(color: AppColors.purple),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () =>
-                      Navigator.pop(dialogContext),
-                  child: const Text(
-                    'Close',
-                    style: TextStyle(
-                      color: AppColors.pink,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _suggestionAvatar(Map<String, dynamic> creator) {
-    return CircleAvatar(
-      backgroundColor: AppColors.lightPurple,
-      child: ClipOval(
-        child: creatorImageWidget(
-          creatorImage(creator),
-          width: 48,
-          height: 48,
+  Future<void> _openSearch() async {
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => SearchScreen(
+          creators: List<Map<String, dynamic>>.from(liveCreators),
         ),
       ),
     );
+
+    if (!mounted || result == null) return;
+
+    setState(() {
+      searchQuery = result.toLowerCase();
+      selectedFilter = 0;
+    });
   }
 
   // FILTERING
@@ -468,7 +279,6 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    // SERVER IMAGE URL
     if (source.startsWith('https://') ||
         source.startsWith('http://')) {
       return Image.network(
@@ -483,7 +293,6 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    // LOCAL ASSET IMAGE
     if (source.startsWith('assets/')) {
       return Image.asset(
         source,
@@ -495,9 +304,9 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    // Relative server paths need the API base URL.
-    // They are intentionally not treated as local assets.
-    debugPrint('Creator image path is not an absolute URL: $source');
+    debugPrint(
+      'Creator image path is not an absolute URL: $source',
+    );
 
     return SizedBox(
       width: width,
@@ -531,25 +340,25 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: AppColors.pink,
                 onRefresh: loadHomeData,
                 child: CustomScrollView(
-                  physics:
-                  const AlwaysScrollableScrollPhysics(),
+                  physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
                     SliverPadding(
-                      padding:
-                      const EdgeInsets.fromLTRB(16, 10, 16, 24),
+                      padding: const EdgeInsets.fromLTRB(
+                        16, 10, 16, 24,
+                      ),
                       sliver: SliverList(
                         delegate: SliverChildListDelegate([
                           _featuredBanner(),
                           const SizedBox(height: 26),
                           _sectionHeader(
-                            'Live Creators',
+                            'Trending Live',
                             '${creators.length} Live',
                           ),
                           const SizedBox(height: 14),
                           _creatorStories(),
                           const SizedBox(height: 24),
                           _sectionHeader(
-                            'Discover Live',
+                            'Live Now',
                             'See All',
                           ),
                           const SizedBox(height: 16),
@@ -563,8 +372,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       )
                     else
                       SliverPadding(
-                        padding:
-                        const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                        padding: const EdgeInsets.fromLTRB(
+                          16, 0, 16, 24,
+                        ),
                         sliver: SliverGrid(
                           delegate: SliverChildBuilderDelegate(
                                 (context, index) =>
@@ -614,7 +424,6 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () {
               setState(() {
                 selectedFilter = 0;
-                searchController.clear();
                 searchQuery = '';
               });
             },
@@ -742,8 +551,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               margin: const EdgeInsets.only(right: 7),
-              padding:
-              const EdgeInsets.symmetric(vertical: 11),
+              padding: const EdgeInsets.symmetric(vertical: 11),
               decoration: BoxDecoration(
                 gradient:
                 selected ? AppColors.brandGradient : null,
@@ -821,8 +629,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
             return AnimatedContainer(
               duration: const Duration(milliseconds: 250),
-              margin:
-              const EdgeInsets.symmetric(horizontal: 3),
+              margin: const EdgeInsets.symmetric(horizontal: 3),
               width: selected ? 20 : 7,
               height: 7,
               decoration: BoxDecoration(
@@ -918,9 +725,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // DISCOVER LIVE CARDS
 
-  Widget _creatorCard(
-      Map<String, dynamic> creator,
-      ) {
+  Widget _creatorCard(Map<String, dynamic> creator) {
     final image = creatorImage(creator);
     final name = creatorName(creator);
     final viewers = viewerCount(creator);
@@ -956,8 +761,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 fit: StackFit.expand,
                 children: [
                   ClipRRect(
-                    borderRadius:
-                    const BorderRadius.vertical(
+                    borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(17),
                     ),
                     child: creatorImageWidget(image),
@@ -966,15 +770,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     top: 9,
                     left: 9,
                     child: Container(
-                      padding:
-                      const EdgeInsets.symmetric(
+                      padding: const EdgeInsets.symmetric(
                         horizontal: 9,
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
                         color: AppColors.error,
-                        borderRadius:
-                        BorderRadius.circular(7),
+                        borderRadius: BorderRadius.circular(7),
                       ),
                       child: const Row(
                         children: [
@@ -1000,17 +802,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     right: 9,
                     top: 9,
                     child: Container(
-                      padding:
-                      const EdgeInsets.symmetric(
+                      padding: const EdgeInsets.symmetric(
                         horizontal: 7,
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(
-                          alpha: 0.48,
-                        ),
-                        borderRadius:
-                        BorderRadius.circular(7),
+                        color: Colors.black.withValues(alpha: 0.48),
+                        borderRadius: BorderRadius.circular(7),
                       ),
                       child: Row(
                         children: [
@@ -1036,11 +834,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             Padding(
-              padding:
-              const EdgeInsets.fromLTRB(10, 9, 10, 10),
+              padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
               child: Column(
-                crossAxisAlignment:
-                CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     name,
