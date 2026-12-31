@@ -14,6 +14,10 @@ class LoginController extends GetxController {
     return RegExp(r'^[6-9][0-9]{9}$').hasMatch(phone);
   }
 
+  // ==========================================
+  // SEND OTP
+  // ==========================================
+
   Future<void> sendOtp() async {
     final phone = phoneController.text.trim();
 
@@ -45,31 +49,44 @@ class LoginController extends GetxController {
       );
 
       if (result['success'] == true) {
+        final offlineMode =
+            result['offlineMode'] == true;
+
         Get.toNamed(
           '/otp',
           arguments: {
             'phone': '+91$phone',
             'preview': false,
-            'offlineMode': result['offlineMode'] == true,
+            'offlineMode': offlineMode,
           },
         );
 
-        if (result['offlineMode'] == true) {
+        if (offlineMode) {
           showInfo(
             'Offline Demo Mode',
             'Server unavailable. Use demo OTP 123456.',
           );
         }
+      } else {
+        showError(
+          'OTP Request Failed',
+          result['message']?.toString() ??
+              'Unable to send OTP. Please try again.',
+        );
       }
     } catch (error) {
       showError(
         'OTP Request Failed',
-        error.toString(),
+        error.toString().replaceFirst('Exception: ', ''),
       );
     } finally {
       isLoading.value = false;
     }
   }
+
+  // ==========================================
+  // OPEN PREVIEW OTP
+  // ==========================================
 
   void openPreviewOtp() {
     Get.toNamed(
@@ -82,6 +99,10 @@ class LoginController extends GetxController {
     );
   }
 
+  // ==========================================
+  // INFORMATION MESSAGE
+  // ==========================================
+
   void showInfo(String title, String message) {
     Get.snackbar(
       title,
@@ -92,6 +113,10 @@ class LoginController extends GetxController {
       duration: const Duration(seconds: 4),
     );
   }
+
+  // ==========================================
+  // ERROR MESSAGE
+  // ==========================================
 
   void showError(String title, String message) {
     Get.snackbar(

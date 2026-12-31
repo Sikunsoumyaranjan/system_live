@@ -37,6 +37,12 @@ app.use('/api/livekit', require('./routes/livekit_routes'));
 app.use('/api/chat', require('./routes/chat_routes'));
 
 // ==========================================
+// PROFILE API ROUTES
+// ==========================================
+
+app.use('/api/profile', require('./routes/profile_routes'));
+
+// ==========================================
 // ROOT ROUTE
 // ==========================================
 
@@ -182,6 +188,7 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(' Home API    : /api/home');
   console.log(' LiveKit API : /api/livekit');
   console.log(' Chat API    : /api/chat');
+  console.log(' Profile API : /api/profile');
   console.log(' Socket.IO   : ENABLED');
   console.log(' PostgreSQL  : CONFIGURED');
   console.log('======================================');

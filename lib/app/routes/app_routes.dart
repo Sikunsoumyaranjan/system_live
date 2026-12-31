@@ -5,8 +5,8 @@ import 'package:system_live/modules/auth/controller/login_controller.dart';
 import 'package:system_live/modules/auth/controller/otp_controller.dart';
 import 'package:system_live/modules/auth/views/login_screen.dart';
 import 'package:system_live/modules/auth/views/otp_screen.dart';
-import 'package:system_live/modules/home/home_screen.dart';
 import 'package:system_live/modules/onboarding/onboarding_screen.dart';
+import 'package:system_live/modules/profile/profile_creation_screen.dart';
 import 'package:system_live/modules/splash/splash_screen.dart';
 
 class AppRoutes {
@@ -16,6 +16,7 @@ class AppRoutes {
   static const String onboarding = '/onboarding';
   static const String login = '/login';
   static const String otp = '/otp';
+  static const String profileCreation = '/profile-creation';
   static const String home = '/home';
 
   static final List<GetPage> pages = [
@@ -33,9 +34,7 @@ class AppRoutes {
       name: login,
       page: () => const LoginScreen(),
       binding: BindingsBuilder(() {
-        Get.lazyPut<LoginController>(
-              () => LoginController(),
-        );
+        Get.lazyPut<LoginController>(() => LoginController());
       }),
     ),
 
@@ -43,10 +42,13 @@ class AppRoutes {
       name: otp,
       page: () => const OtpScreen(),
       binding: BindingsBuilder(() {
-        Get.lazyPut<OtpController>(
-              () => OtpController(),
-        );
+        Get.lazyPut<OtpController>(() => OtpController());
       }),
+    ),
+
+    GetPage(
+      name: profileCreation,
+      page: () => const ProfileCreationScreen(),
     ),
 
     GetPage(

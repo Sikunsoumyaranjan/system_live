@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:system_live/core/constants/app_colors.dart';
 import 'package:system_live/services/api_services.dart';
 import 'package:system_live/services/chat_api_service.dart';
+import 'package:system_live/services/chat_socket_service.dart';
 
 class ConversationScreen extends StatefulWidget {
   final int conversationId;
@@ -29,15 +30,20 @@ class _ConversationScreenState extends State<ConversationScreen> {
   final ScrollController scrollController =
   ScrollController();
 
+  final ChatSocketService socketService =
+      ChatSocketService.instance;
+
+  StreamSubscription<Map<String, dynamic>>? messageSubscription;
+  StreamSubscription<String>? connectionSubscription;
+
   List<Map<String, dynamic>> messages = [];
 
   String currentUserId = '';
+  String socketStatus = 'connecting';
 
   bool isLoading = true;
   bool isSending = false;
   bool hasError = false;
-
-  Timer? refreshTimer;
 
   @override
   void initState() {
@@ -45,25 +51,63 @@ class _ConversationScreenState extends State<ConversationScreen> {
     _initializeChat();
   }
 
+  // ==========================================
+  // INITIALIZE CHAT
+  // ==========================================
+
   Future<void> _initializeChat() async {
     currentUserId =
         await ApiService.getCurrentUserId() ?? '';
 
+    if (!mounted) return;
+
+    // Listen for incoming messages.
+    messageSubscription = socketService.messages.listen(
+      _handleIncomingMessage,
+    );
+
+    connectionSubscription =
+        socketService.connectionStatus.listen((status) {
+          if (!mounted) return;
+
+          setState(() {
+            socketStatus = status;
+          });
+        });
+
+    // Load existing message history.
     await _loadMessages();
 
     if (!mounted) return;
 
-    refreshTimer = Timer.periodic(
-      const Duration(seconds: 5),
-          (_) => _loadMessages(silent: true),
-    );
+    // Connect and join conversation room.
+    try {
+      final joined = await socketService.joinConversation(
+        widget.conversationId,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        socketStatus = joined ? 'connected' : 'error';
+      });
+    } catch (error) {
+      debugPrint('Socket join error: $error');
+
+      if (mounted) {
+        setState(() {
+          socketStatus = 'error';
+        });
+      }
+    }
   }
 
-  // LOAD MESSAGES
-  Future<void> _loadMessages({
-    bool silent = false,
-  }) async {
-    if (!silent && mounted) {
+  // ==========================================
+  // LOAD MESSAGE HISTORY
+  // ==========================================
+
+  Future<void> _loadMessages() async {
+    if (mounted) {
       setState(() {
         isLoading = true;
         hasError = false;
@@ -88,24 +132,69 @@ class _ConversationScreenState extends State<ConversationScreen> {
         conversationId: widget.conversationId,
       );
 
-      if (!silent) {
-        _scrollToBottom();
-      }
+      _scrollToBottom();
     } catch (error) {
-      debugPrint('Chat loading error: $error');
+      debugPrint('Message loading error: $error');
 
       if (!mounted) return;
 
-      if (!silent) {
-        setState(() {
-          isLoading = false;
-          hasError = true;
-        });
-      }
+      setState(() {
+        isLoading = false;
+        hasError = true;
+      });
     }
   }
 
+  // ==========================================
+  // HANDLE INCOMING SOCKET MESSAGE
+  // ==========================================
+
+  void _handleIncomingMessage(
+      Map<String, dynamic> message,
+      ) {
+    if (!mounted) return;
+
+    final conversationId =
+    int.tryParse(
+      message['conversation_id']?.toString() ?? '',
+    );
+
+    if (conversationId != widget.conversationId) {
+      return;
+    }
+
+    final messageId = message['id']?.toString();
+
+    // Prevent duplicate messages.
+    final alreadyExists = messages.any(
+          (item) => item['id']?.toString() == messageId,
+    );
+
+    if (alreadyExists) return;
+
+    setState(() {
+      messages.add(message);
+    });
+
+    final senderId = message['sender_id']?.toString();
+
+    // Mark messages from other participants as read.
+    if (senderId != currentUserId) {
+      ChatApiService.markAsRead(
+        conversationId: widget.conversationId,
+      ).catchError((error) {
+        debugPrint('Mark as read error: $error');
+        return false;
+      });
+    }
+
+    _scrollToBottom();
+  }
+
+  // ==========================================
   // SEND MESSAGE
+  // ==========================================
+
   Future<void> _sendMessage() async {
     final text = messageController.text.trim();
 
@@ -116,14 +205,30 @@ class _ConversationScreenState extends State<ConversationScreen> {
     });
 
     try {
-      await ChatApiService.sendMessage(
+      final response = await ChatApiService.sendMessage(
         conversationId: widget.conversationId,
         messageText: text,
       );
 
       messageController.clear();
 
-      await _loadMessages(silent: true);
+      // Add the returned message immediately if the
+      // socket event has not already added it.
+      final sentMessage = response;
+
+      if (sentMessage.isNotEmpty) {
+        final messageId = sentMessage['id']?.toString();
+
+        final alreadyExists = messages.any(
+              (item) => item['id']?.toString() == messageId,
+        );
+
+        if (!alreadyExists && mounted) {
+          setState(() {
+            messages.add(sentMessage);
+          });
+        }
+      }
 
       _scrollToBottom();
     } catch (error) {
@@ -144,7 +249,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
     }
   }
 
-  // CHECK MESSAGE OWNER
+  // ==========================================
+  // MESSAGE OWNER
+  // ==========================================
+
   bool _isMyMessage(
       Map<String, dynamic> message,
       ) {
@@ -158,14 +266,20 @@ class _ConversationScreenState extends State<ConversationScreen> {
     return senderId == currentUserId;
   }
 
+  // ==========================================
   // MESSAGE TEXT
+  // ==========================================
+
   String _messageText(
       Map<String, dynamic> message,
       ) {
     return message['message_text']?.toString() ?? '';
   }
 
+  // ==========================================
   // MESSAGE TIME
+  // ==========================================
+
   String _messageTime(
       Map<String, dynamic> message,
       ) {
@@ -192,7 +306,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
     }
   }
 
+  // ==========================================
   // SCROLL TO BOTTOM
+  // ==========================================
+
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !scrollController.hasClients) {
@@ -207,13 +324,26 @@ class _ConversationScreenState extends State<ConversationScreen> {
     });
   }
 
+  // ==========================================
+  // DISPOSE
+  // ==========================================
+
   @override
   void dispose() {
-    refreshTimer?.cancel();
+    socketService.leaveConversation(widget.conversationId);
+
+    messageSubscription?.cancel();
+    connectionSubscription?.cancel();
+
     messageController.dispose();
     scrollController.dispose();
+
     super.dispose();
   }
+
+  // ==========================================
+  // BUILD
+  // ==========================================
 
   @override
   Widget build(BuildContext context) {
@@ -232,7 +362,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
+  // ==========================================
   // APP BAR
+  // ==========================================
+
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
       backgroundColor: AppColors.background,
@@ -312,27 +445,49 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
-  // CHAT INFORMATION
+  // ==========================================
+  // CHAT STATUS
+  // ==========================================
+
   Widget _buildChatInfo() {
+    final connected = socketStatus == 'connected';
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        vertical: 9,
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 9),
       color: AppColors.surface,
-      child: const Center(
-        child: Text(
-          'Your messages are private to this conversation',
-          style: TextStyle(
-            color: AppColors.muted,
-            fontSize: 10,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              color: connected
+                  ? Colors.green
+                  : Colors.orange,
+              shape: BoxShape.circle,
+            ),
           ),
-        ),
+          const SizedBox(width: 7),
+          Text(
+            connected
+                ? 'Real-time connection active'
+                : 'Connecting to chat...',
+            style: const TextStyle(
+              color: AppColors.muted,
+              fontSize: 10,
+            ),
+          ),
+        ],
       ),
     );
   }
 
+  // ==========================================
   // MESSAGE LIST
+  // ==========================================
+
   Widget _buildMessages() {
     if (isLoading) {
       return const Center(
@@ -355,7 +510,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
             ),
             const SizedBox(height: 10),
             ElevatedButton(
-              onPressed: () => _loadMessages(),
+              onPressed: _loadMessages,
               child: const Text('Try again'),
             ),
           ],
@@ -377,7 +532,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
     return RefreshIndicator(
       color: AppColors.purple,
-      onRefresh: () => _loadMessages(),
+      onRefresh: _loadMessages,
       child: ListView.builder(
         controller: scrollController,
         padding: const EdgeInsets.fromLTRB(
@@ -396,13 +551,14 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
+  // ==========================================
   // MESSAGE BUBBLE
+  // ==========================================
+
   Widget _buildMessageBubble(
       Map<String, dynamic> message,
       ) {
     final isMe = _isMyMessage(message);
-    final text = _messageText(message);
-    final time = _messageTime(message);
 
     return Align(
       alignment: isMe
@@ -438,7 +594,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
-              text,
+              _messageText(message),
               style: const TextStyle(
                 color: AppColors.textPrimary,
                 fontSize: 14,
@@ -447,7 +603,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
             ),
             const SizedBox(height: 5),
             Text(
-              time,
+              _messageTime(message),
               style: const TextStyle(
                 color: AppColors.muted,
                 fontSize: 10,
@@ -459,7 +615,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
+  // ==========================================
   // MESSAGE INPUT
+  // ==========================================
+
   Widget _buildMessageInput() {
     return SafeArea(
       top: false,

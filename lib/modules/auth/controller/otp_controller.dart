@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
+import 'package:system_live/app/routes/app_routes.dart';
 import 'package:system_live/services/api_services.dart';
+import 'package:system_live/services/profile_api-service.dart';
 
 class OtpController extends GetxController {
   static const bool previewEnabled = true;
@@ -17,9 +20,7 @@ class OtpController extends GetxController {
 
   final phoneNumber = ''.obs;
 
-  // Compatibility with your existing OTP screen.
   bool isPreview = false;
-
   bool isOfflineMode = false;
 
   Timer? _timer;
@@ -75,9 +76,7 @@ class OtpController extends GetxController {
     );
   }
 
-  // ==========================================
   // RESEND OTP
-  // ==========================================
 
   Future<void> resendOtp() async {
     if (secondsRemaining.value > 0 ||
@@ -130,7 +129,7 @@ class OtpController extends GetxController {
     } catch (error) {
       Get.snackbar(
         'Resend Failed',
-        error.toString(),
+        error.toString().replaceFirst('Exception: ', ''),
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: const Color(0xFF24152F),
         colorText: Colors.white,
@@ -140,9 +139,45 @@ class OtpController extends GetxController {
     }
   }
 
-  // ==========================================
+  // NAVIGATE AFTER PROFILE CHECK
+
+  Future<void> _continueAfterVerification({
+    required bool offline,
+  }) async {
+    if (offline) {
+      Get.offAllNamed(AppRoutes.home);
+      return;
+    }
+
+    try {
+      final profile =
+      await ProfileApiService.instance.getMyProfile();
+
+      if (profile['profile_completed'] == true) {
+        Get.offAllNamed(AppRoutes.home);
+        return;
+      }
+
+      final profileCreated = await Get.toNamed<bool>(
+        AppRoutes.profileCreation,
+      );
+
+      if (profileCreated == true) {
+        Get.offAllNamed(AppRoutes.home);
+      }
+    } catch (error) {
+      Get.snackbar(
+        'Profile Loading Failed',
+        error.toString().replaceFirst('Exception: ', ''),
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFF24152F),
+        colorText: Colors.white,
+        duration: const Duration(seconds: 4),
+      );
+    }
+  }
+
   // VERIFY OTP
-  // ==========================================
 
   Future<void> verifyOtp() async {
     final enteredOtp = otp.value.trim();
@@ -164,7 +199,8 @@ class OtpController extends GetxController {
 
     FocusManager.instance.primaryFocus?.unfocus();
 
-    // Preview mode: no server request.
+    // PREVIEW MODE
+
     if (isPreview) {
       if (enteredOtp != ApiService.offlineDemoOtp) {
         Get.snackbar(
@@ -178,7 +214,7 @@ class OtpController extends GetxController {
         return;
       }
 
-      Get.offAllNamed('/home');
+      Get.offAllNamed(AppRoutes.home);
       return;
     }
 
@@ -190,28 +226,32 @@ class OtpController extends GetxController {
         otp: enteredOtp,
       );
 
-      if (result['success'] == true) {
-        final offline =
-            result['offlineMode'] == true;
-
-        Get.snackbar(
-          offline
-              ? 'Demo Verification Successful'
-              : 'Verified Successfully',
-          offline
-              ? 'SYSTEM LIVE offline demo mode activated.'
-              : 'Your phone number has been verified.',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: const Color(0xFF24152F),
-          colorText: Colors.white,
-        );
-
-        Get.offAllNamed('/home');
+      if (result['success'] != true) {
+        throw Exception('OTP verification failed');
       }
+
+      isOfflineMode =
+          result['offlineMode'] == true;
+
+      Get.snackbar(
+        isOfflineMode
+            ? 'Demo Verification Successful'
+            : 'Verified Successfully',
+        isOfflineMode
+            ? 'SYSTEM LIVE offline demo mode activated.'
+            : 'Your phone number has been verified.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFF24152F),
+        colorText: Colors.white,
+      );
+
+      await _continueAfterVerification(
+        offline: isOfflineMode,
+      );
     } catch (error) {
       Get.snackbar(
         'Verification Failed',
-        error.toString(),
+        error.toString().replaceFirst('Exception: ', ''),
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: const Color(0xFF24152F),
         colorText: Colors.white,

@@ -1,45 +1,52 @@
 const pool = require('../db');
 
 // ==========================================
-// GET USER CONVERSATIONS
+// GET ALL CONVERSATIONS
 // GET /api/chat/conversations
 // ==========================================
 
-const getConversations = async (req, res) => {
+exports.getConversations = async (req, res) => {
   try {
     const userId = req.user.userId;
 
     const result = await pool.query(
       `
       SELECT
-        c.id,
+        c.id AS conversation_id,
         c.conversation_type,
         c.title,
-        c.created_at,
         c.updated_at,
 
         CASE
           WHEN c.conversation_type = 'group'
-          THEN c.title
+            THEN c.title
           ELSE other_user.full_name
         END AS display_name,
 
         other_user.id AS other_user_id,
-        other_user.profile_image AS other_user_image,
+        other_user.profile_image AS profile_image,
 
         last_message.message_text AS last_message,
-        last_message.message_type AS last_message_type,
         last_message.created_at AS last_message_time,
-        last_message.sender_id AS last_message_sender_id,
 
-        COALESCE(unread.count, 0)::INTEGER AS unread_count
+        (
+          SELECT COUNT(*)
+          FROM chat_messages unread
+          WHERE unread.conversation_id = c.id
+            AND unread.sender_id != $1
+            AND unread.is_deleted = FALSE
+            AND unread.created_at > COALESCE(
+              my_participant.last_read_at,
+              my_participant.joined_at
+            )
+        ) AS unread_count
 
       FROM chat_conversations c
 
-      INNER JOIN chat_participants me
-        ON me.conversation_id = c.id
-       AND me.user_id = $1
-       AND me.is_active = TRUE
+      INNER JOIN chat_participants my_participant
+        ON my_participant.conversation_id = c.id
+       AND my_participant.user_id = $1
+       AND my_participant.is_active = TRUE
 
       LEFT JOIN LATERAL (
         SELECT
@@ -49,7 +56,7 @@ const getConversations = async (req, res) => {
         FROM chat_participants cp
         INNER JOIN users u ON u.id = cp.user_id
         WHERE cp.conversation_id = c.id
-          AND cp.user_id <> $1
+          AND cp.user_id != $1
           AND cp.is_active = TRUE
         ORDER BY cp.joined_at ASC
         LIMIT 1
@@ -58,9 +65,7 @@ const getConversations = async (req, res) => {
       LEFT JOIN LATERAL (
         SELECT
           m.message_text,
-          m.message_type,
-          m.created_at,
-          m.sender_id
+          m.created_at
         FROM chat_messages m
         WHERE m.conversation_id = c.id
           AND m.is_deleted = FALSE
@@ -68,32 +73,17 @@ const getConversations = async (req, res) => {
         LIMIT 1
       ) last_message ON TRUE
 
-      LEFT JOIN LATERAL (
-        SELECT COUNT(*) AS count
-        FROM chat_messages m
-        WHERE m.conversation_id = c.id
-          AND m.sender_id <> $1
-          AND m.is_deleted = FALSE
-          AND (
-            me.last_read_at IS NULL
-            OR m.created_at > me.last_read_at
-          )
-      ) unread ON TRUE
-
-      ORDER BY
-        COALESCE(last_message.created_at, c.updated_at) DESC,
-        c.id DESC
+      ORDER BY c.updated_at DESC
       `,
       [userId]
     );
 
     return res.status(200).json({
       success: true,
-      message: 'Conversations loaded successfully',
       data: result.rows,
     });
   } catch (error) {
-    console.error('Get conversations error:', error.message);
+    console.error('Get conversations error:', error);
 
     return res.status(500).json({
       success: false,
@@ -102,62 +92,56 @@ const getConversations = async (req, res) => {
   }
 };
 
-
 // ==========================================
 // CREATE OR OPEN DIRECT CONVERSATION
 // POST /api/chat/conversations
 // ==========================================
 
-const createConversation = async (req, res) => {
+exports.createConversation = async (req, res) => {
   const client = await pool.connect();
 
   try {
-    const userId = req.user.userId;
-    const targetUserId = Number(req.body.userId);
+    const currentUserId = req.user.userId;
+    const recipientId = Number(req.body.userId);
 
     if (
-      !Number.isSafeInteger(targetUserId) ||
-      targetUserId <= 0
+      !Number.isSafeInteger(recipientId) ||
+      recipientId <= 0
     ) {
       return res.status(400).json({
         success: false,
-        message: 'Valid recipient userId is required',
+        message: 'Valid recipient user ID is required',
       });
     }
 
-    if (String(userId) === String(targetUserId)) {
+    if (Number(recipientId) === Number(currentUserId)) {
       return res.status(400).json({
         success: false,
-        message: 'You cannot start a conversation with yourself',
-      });
-    }
-
-    const target = await client.query(
-      `
-      SELECT id, full_name, profile_image
-      FROM users
-      WHERE id = $1
-        AND is_active = TRUE
-      `,
-      [targetUserId]
-    );
-
-    if (target.rows.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: 'Recipient not found',
+        message: 'You cannot create a conversation with yourself',
       });
     }
 
     await client.query('BEGIN');
 
-    // Lock the current user's row to reduce duplicate
-    // direct-conversation creation.
-    await client.query(
-      'SELECT id FROM users WHERE id = $1 FOR UPDATE',
-      [userId]
+    const userCheck = await client.query(
+      `
+      SELECT id
+      FROM users
+      WHERE id = $1
+      `,
+      [recipientId]
     );
 
+    if (userCheck.rowCount === 0) {
+      await client.query('ROLLBACK');
+
+      return res.status(404).json({
+        success: false,
+        message: 'Recipient user not found',
+      });
+    }
+
+    // Check for an existing direct conversation.
     const existing = await client.query(
       `
       SELECT c.id
@@ -184,46 +168,53 @@ const createConversation = async (req, res) => {
 
       LIMIT 1
       `,
-      [userId, targetUserId]
+      [currentUserId, recipientId]
     );
 
-    if (existing.rows.length > 0) {
+    if (existing.rowCount > 0) {
       await client.query('COMMIT');
 
       return res.status(200).json({
         success: true,
-        message: 'Existing conversation opened',
+        message: 'Conversation already exists',
         data: {
-          conversationId: existing.rows[0].id,
+          conversation_id: existing.rows[0].id,
         },
       });
     }
 
-    const conversation = await client.query(
+    // Create conversation.
+    const conversationResult = await client.query(
       `
       INSERT INTO chat_conversations (
         conversation_type,
         created_by
       )
       VALUES ('direct', $1)
-      RETURNING id
+      RETURNING id, conversation_type, created_at
       `,
-      [userId]
+      [currentUserId]
     );
 
-    const conversationId = conversation.rows[0].id;
+    const conversation = conversationResult.rows[0];
 
+    // Add both participants.
     await client.query(
       `
       INSERT INTO chat_participants (
         conversation_id,
-        user_id
+        user_id,
+        is_active
       )
       VALUES
-        ($1, $2),
-        ($1, $3)
+        ($1, $2, TRUE),
+        ($1, $3, TRUE)
       `,
-      [conversationId, userId, targetUserId]
+      [
+        conversation.id,
+        currentUserId,
+        recipientId,
+      ]
     );
 
     await client.query('COMMIT');
@@ -232,14 +223,14 @@ const createConversation = async (req, res) => {
       success: true,
       message: 'Conversation created successfully',
       data: {
-        conversationId,
-        recipient: target.rows[0],
+        conversation_id: conversation.id,
+        conversation_type: conversation.conversation_type,
       },
     });
   } catch (error) {
     await client.query('ROLLBACK');
 
-    console.error('Create conversation error:', error.message);
+    console.error('Create conversation error:', error);
 
     return res.status(500).json({
       success: false,
@@ -250,34 +241,15 @@ const createConversation = async (req, res) => {
   }
 };
 
-
 // ==========================================
 // GET MESSAGE HISTORY
 // GET /api/chat/conversations/:id/messages
 // ==========================================
 
-const getMessages = async (req, res) => {
+exports.getMessages = async (req, res) => {
   try {
     const userId = req.user.userId;
-    const conversationId = req.params.id;
-
-    const membership = await pool.query(
-      `
-      SELECT id
-      FROM chat_participants
-      WHERE conversation_id = $1
-        AND user_id = $2
-        AND is_active = TRUE
-      `,
-      [conversationId, userId]
-    );
-
-    if (membership.rows.length === 0) {
-      return res.status(403).json({
-        success: false,
-        message: 'You are not a participant in this conversation',
-      });
-    }
+    const conversationId = Number(req.params.id);
 
     const limit = Math.min(
       Math.max(Number(req.query.limit) || 50, 1),
@@ -288,6 +260,45 @@ const getMessages = async (req, res) => {
       ? Number(req.query.beforeId)
       : null;
 
+    if (
+      !Number.isSafeInteger(conversationId) ||
+      conversationId <= 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid conversation ID',
+      });
+    }
+
+    if (
+      beforeId !== null &&
+      (!Number.isSafeInteger(beforeId) || beforeId <= 0)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid message cursor',
+      });
+    }
+
+    // Verify conversation membership.
+    const membership = await pool.query(
+      `
+      SELECT 1
+      FROM chat_participants
+      WHERE conversation_id = $1
+        AND user_id = $2
+        AND is_active = TRUE
+      `,
+      [conversationId, userId]
+    );
+
+    if (membership.rowCount === 0) {
+      return res.status(403).json({
+        success: false,
+        message: 'You are not a member of this conversation',
+      });
+    }
+
     const result = await pool.query(
       `
       SELECT
@@ -297,7 +308,9 @@ const getMessages = async (req, res) => {
         m.message_type,
         m.message_text,
         m.media_url,
+        m.is_deleted,
         m.created_at,
+
         u.full_name AS sender_name,
         u.profile_image AS sender_image
 
@@ -307,7 +320,6 @@ const getMessages = async (req, res) => {
         ON u.id = m.sender_id
 
       WHERE m.conversation_id = $1
-        AND m.is_deleted = FALSE
         AND (
           $2::BIGINT IS NULL
           OR m.id < $2
@@ -319,12 +331,20 @@ const getMessages = async (req, res) => {
       [conversationId, beforeId, limit]
     );
 
+    // Return chronological order for the Flutter ListView.
+    const messages = result.rows.reverse().map((message) => ({
+      ...message,
+      message_text: message.is_deleted
+        ? 'This message was deleted'
+        : message.message_text,
+    }));
+
     return res.status(200).json({
       success: true,
-      data: result.rows.reverse(),
+      data: messages,
     });
   } catch (error) {
-    console.error('Get messages error:', error.message);
+    console.error('Get messages error:', error);
 
     return res.status(500).json({
       success: false,
@@ -333,23 +353,30 @@ const getMessages = async (req, res) => {
   }
 };
 
-
 // ==========================================
 // SEND TEXT MESSAGE
 // POST /api/chat/conversations/:id/messages
 // ==========================================
 
-const sendMessage = async (req, res) => {
-  const client = await pool.connect();
-
+exports.sendMessage = async (req, res) => {
   try {
     const userId = req.user.userId;
-    const conversationId = req.params.id;
+    const conversationId = Number(req.params.id);
 
     const messageText =
       typeof req.body.messageText === 'string'
         ? req.body.messageText.trim()
         : '';
+
+    if (
+      !Number.isSafeInteger(conversationId) ||
+      conversationId <= 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid conversation ID',
+      });
+    }
 
     if (!messageText) {
       return res.status(400).json({
@@ -365,30 +392,27 @@ const sendMessage = async (req, res) => {
       });
     }
 
-    await client.query('BEGIN');
-
-    const membership = await client.query(
+    // Verify sender membership.
+    const membership = await pool.query(
       `
-      SELECT id
+      SELECT 1
       FROM chat_participants
       WHERE conversation_id = $1
         AND user_id = $2
         AND is_active = TRUE
-      FOR UPDATE
       `,
       [conversationId, userId]
     );
 
-    if (membership.rows.length === 0) {
-      await client.query('ROLLBACK');
-
+    if (membership.rowCount === 0) {
       return res.status(403).json({
         success: false,
-        message: 'You cannot send messages to this conversation',
+        message: 'You are not a member of this conversation',
       });
     }
 
-    const result = await client.query(
+    // Save message to PostgreSQL.
+    const result = await pool.query(
       `
       INSERT INTO chat_messages (
         conversation_id,
@@ -405,12 +429,20 @@ const sendMessage = async (req, res) => {
         message_type,
         message_text,
         media_url,
+        is_deleted,
         created_at
       `,
-      [conversationId, userId, messageText]
+      [
+        conversationId,
+        userId,
+        messageText,
+      ]
     );
 
-    await client.query(
+    const message = result.rows[0];
+
+    // Update conversation activity.
+    await pool.query(
       `
       UPDATE chat_conversations
       SET updated_at = NOW()
@@ -419,37 +451,68 @@ const sendMessage = async (req, res) => {
       [conversationId]
     );
 
-    await client.query('COMMIT');
+    // Include sender information in the event.
+    const senderResult = await pool.query(
+      `
+      SELECT
+        full_name AS sender_name,
+        profile_image AS sender_image
+      FROM users
+      WHERE id = $1
+      `,
+      [userId]
+    );
+
+    const completeMessage = {
+      ...message,
+      sender_name: senderResult.rows[0]?.sender_name ?? '',
+      sender_image: senderResult.rows[0]?.sender_image ?? null,
+    };
+
+    // Broadcast to all connected members of this conversation.
+    const io = req.app.get('io');
+
+    if (io) {
+      io.to(`conversation:${conversationId}`).emit(
+        'new-message',
+        completeMessage
+      );
+    }
 
     return res.status(201).json({
       success: true,
       message: 'Message sent successfully',
-      data: result.rows[0],
+      data: completeMessage,
     });
   } catch (error) {
-    await client.query('ROLLBACK');
-
-    console.error('Send message error:', error.message);
+    console.error('Send message error:', error);
 
     return res.status(500).json({
       success: false,
       message: 'Unable to send message',
     });
-  } finally {
-    client.release();
   }
 };
-
 
 // ==========================================
 // MARK CONVERSATION AS READ
 // PUT /api/chat/conversations/:id/read
 // ==========================================
 
-const markAsRead = async (req, res) => {
+exports.markAsRead = async (req, res) => {
   try {
     const userId = req.user.userId;
-    const conversationId = req.params.id;
+    const conversationId = Number(req.params.id);
+
+    if (
+      !Number.isSafeInteger(conversationId) ||
+      conversationId <= 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid conversation ID',
+      });
+    }
 
     const result = await pool.query(
       `
@@ -458,12 +521,12 @@ const markAsRead = async (req, res) => {
       WHERE conversation_id = $1
         AND user_id = $2
         AND is_active = TRUE
-      RETURNING id
+      RETURNING conversation_id
       `,
       [conversationId, userId]
     );
 
-    if (result.rows.length === 0) {
+    if (result.rowCount === 0) {
       return res.status(403).json({
         success: false,
         message: 'Conversation not found or access denied',
@@ -475,20 +538,11 @@ const markAsRead = async (req, res) => {
       message: 'Conversation marked as read',
     });
   } catch (error) {
-    console.error('Mark read error:', error.message);
+    console.error('Mark as read error:', error);
 
     return res.status(500).json({
       success: false,
       message: 'Unable to mark conversation as read',
     });
   }
-};
-
-
-module.exports = {
-  getConversations,
-  createConversation,
-  getMessages,
-  sendMessage,
-  markAsRead,
 };

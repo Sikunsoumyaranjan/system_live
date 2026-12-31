@@ -1,16 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:system_live/app/routes/app_routes.dart';
-import 'package:system_live/services/api_services.dart';
 
-class ProfileColors {
-  static const Color pink = Color(0xFFFF4FA3);
-  static const Color purple = Color(0xFF9B6BFF);
-  static const Color navy = Color(0xFF25213B);
-  static const Color grey = Color(0xFF858096);
-  static const Color border = Color(0xFFECE5F5);
-  static const Color lightPurple = Color(0xFFF5F0FF);
-}
+import 'package:system_live/app/routes/app_routes.dart';
+import 'package:system_live/services/profile_api-service.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -20,296 +12,431 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  bool _signingOut = false;
+  static const Color background = Color(0xFFFFFBFF);
+  static const Color surface = Colors.white;
+  static const Color purple = Color(0xFF8B45D9);
+  static const Color pink = Color(0xFFEC70B5);
+  static const Color lightPurple = Color(0xFFF2E9FF);
+  static const Color textPrimary = Color(0xFF29213A);
+  static const Color textSecondary = Color(0xFF81788F);
+  static const Color border = Color(0xFFECE4F4);
 
-  Future<void> _logout() async {
-    if (_signingOut) return;
-    setState(() => _signingOut = true);
+  Map<String, dynamic> profile = {};
+  bool isLoading = true;
+  String? errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    loadProfile();
+  }
+
+  Future<void> loadProfile() async {
+    if (mounted) {
+      setState(() {
+        isLoading = true;
+        errorMessage = null;
+      });
+    }
+
     try {
-      await ApiService.clearToken();
-      if (mounted) Get.offAllNamed(AppRoutes.login);
-    } catch (_) {
+      final result = await ProfileApiService.instance.getMyProfile();
+
       if (!mounted) return;
-      setState(() => _signingOut = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not sign out. Please try again.')),
-      );
+
+      setState(() {
+        profile = Map<String, dynamic>.from(result);
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        errorMessage = e.toString();
+        isLoading = false;
+      });
     }
   }
 
-  void _message(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$message • Demo only'),
-        backgroundColor: ProfileColors.navy,
-        behavior: SnackBarBehavior.floating,
-      ),
+  Future<void> editProfile() async {
+    final result = await Get.toNamed<bool>(
+      AppRoutes.profileCreation,
     );
+
+    if (result == true) {
+      await loadProfile();
+    }
+  }
+
+  String get fullName {
+    final value = profile['full_name']?.toString().trim();
+    return value == null || value.isEmpty ? 'SYSTEM LIVE User' : value;
+  }
+
+  String get username {
+    final value = profile['username']?.toString().trim();
+    return value == null || value.isEmpty ? '@username' : '@$value';
+  }
+
+  String get profileImage {
+    return profile['profile_image']?.toString() ?? '';
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: background,
       body: SafeArea(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 30),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'My Profile',
-                      style: TextStyle(
-                        color: ProfileColors.navy,
-                        fontSize: 25,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => Get.toNamed(AppRoutes.onboarding),
-                    child: const Text('Sign in'),
-                  ),
-                  IconButton(
-                    onPressed: () => _message(context, 'Settings'),
-                    icon: const Icon(
-                      Icons.settings_outlined,
-                      color: ProfileColors.navy,
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 25),
-
-              Center(
-                child: Column(
+        child: isLoading
+            ? const Center(
+          child: CircularProgressIndicator(color: purple),
+        )
+            : errorMessage != null
+            ? _errorView()
+            : RefreshIndicator(
+          color: purple,
+          onRefresh: loadProfile,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _header(),
+                const SizedBox(height: 25),
+                _profileHeader(),
+                const SizedBox(height: 25),
+                _statsCard(),
+                const SizedBox(height: 18),
+                Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          colors: [
-                            ProfileColors.pink,
-                            ProfileColors.purple,
-                          ],
-                        ),
-                      ),
-                      child: const CircleAvatar(
-                        radius: 51,
-                        backgroundColor: ProfileColors.lightPurple,
-                        child: Icon(
-                          Icons.person_rounded,
-                          size: 57,
-                          color: ProfileColors.purple,
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    const Text(
-                      'SYSTEM LIVE User',
-                      style: TextStyle(
-                        color: ProfileColors.navy,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-
-                    const SizedBox(height: 5),
-
-                    const Text(
-                      '@systemlive_user',
-                      style: TextStyle(
-                        color: ProfileColors.grey,
-                        fontSize: 13,
-                      ),
-                    ),
-
-                    const SizedBox(height: 10),
-
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 13,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFF0F6),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text(
-                        'DEMO ACCOUNT',
-                        style: TextStyle(
-                          color: ProfileColors.pink,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.7,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 28),
-
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 18),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFFBFE),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: ProfileColors.border,
-                  ),
-                ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    _ProfileStat(
-                      value: '1.2K',
-                      label: 'Followers',
-                    ),
-                    _ProfileStat(
-                      value: '320',
-                      label: 'Following',
-                    ),
-                    _ProfileStat(
-                      value: '8.5K',
-                      label: 'Likes',
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 18),
-
-              Row(
-                children: [
-                  Expanded(
-                    child: _ActionButton(
-                      title: 'Edit Profile',
-                      icon: Icons.edit_outlined,
-                      onTap: () => _message(
-                        context,
+                    Expanded(
+                      child: _actionButton(
                         'Edit Profile',
+                        Icons.edit_outlined,
+                        editProfile,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _ActionButton(
-                      title: 'Share Profile',
-                      icon: Icons.share_outlined,
-                      onTap: () => _message(
-                        context,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _actionButton(
                         'Share Profile',
+                        Icons.share_outlined,
+                            () => _showMessage('Share Profile'),
                       ),
                     ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 30),
-
-              const _SectionTitle(title: 'Creator Studio'),
-
-              const SizedBox(height: 10),
-
-              _MenuTile(
-                icon: Icons.video_library_outlined,
-                title: 'My Videos',
-                subtitle: 'Manage your uploaded videos',
-                onTap: () => _message(context, 'My Videos'),
-              ),
-
-              _MenuTile(
-                icon: Icons.live_tv_rounded,
-                title: 'My Live Streams',
-                subtitle: 'View your live streaming history',
-                onTap: () => _message(context, 'My Live Streams'),
-              ),
-
-              _MenuTile(
-                icon: Icons.account_balance_wallet_outlined,
-                title: 'Earnings',
-                subtitle: 'Check your creator earnings',
-                onTap: () => _message(context, 'Creator Earnings'),
-              ),
-
-              const SizedBox(height: 25),
-
-              const _SectionTitle(title: 'General'),
-
-              const SizedBox(height: 10),
-
-              _MenuTile(
-                icon: Icons.settings_outlined,
-                title: 'Settings',
-                subtitle: 'Account and app preferences',
-                onTap: () => _message(context, 'Settings'),
-              ),
-
-              _MenuTile(
-                icon: Icons.help_outline_rounded,
-                title: 'Help & Support',
-                subtitle: 'Get assistance',
-                onTap: () => _message(context, 'Help & Support'),
-              ),
-
-              _MenuTile(
-                icon: Icons.info_outline_rounded,
-                title: 'About SYSTEM LIVE',
-                subtitle: 'App information',
-                onTap: () => _message(context, 'About SYSTEM LIVE'),
-              ),
-
-              _MenuTile(
-                icon: Icons.logout_rounded,
-                title: _signingOut ? 'Signing out…' : 'Logout',
-                subtitle: 'Sign out of your account',
-                iconColor: ProfileColors.pink,
-                onTap: _logout,
-              ),
-
-              const SizedBox(height: 25),
-
-              const Center(
-                child: Text(
-                  'SYSTEM LIVE • Version 1.0.0 Demo',
-                  style: TextStyle(
-                    color: ProfileColors.grey,
-                    fontSize: 11,
+                  ],
+                ),
+                const SizedBox(height: 28),
+                _sectionTitle('Creator Studio'),
+                const SizedBox(height: 12),
+                _menuTile(
+                  Icons.video_library_outlined,
+                  'My Videos',
+                  'Manage your uploaded videos',
+                      () => _showMessage('My Videos'),
+                ),
+                _menuTile(
+                  Icons.live_tv_outlined,
+                  'My Live Streams',
+                  'View your live streaming history',
+                      () => _showMessage('My Live Streams'),
+                ),
+                _menuTile(
+                  Icons.account_balance_wallet_outlined,
+                  'Earnings',
+                  'Check your creator earnings',
+                      () => _showMessage('Earnings'),
+                ),
+                const SizedBox(height: 25),
+                _sectionTitle('General'),
+                const SizedBox(height: 12),
+                _menuTile(
+                  Icons.settings_outlined,
+                  'Settings',
+                  'Account and app preferences',
+                      () => _showMessage('Settings'),
+                ),
+                _menuTile(
+                  Icons.help_outline_rounded,
+                  'Help & Support',
+                  'Get assistance',
+                      () => _showMessage('Help & Support'),
+                ),
+                _menuTile(
+                  Icons.info_outline_rounded,
+                  'About SYSTEM LIVE',
+                  'App information',
+                      () => _showMessage('About SYSTEM LIVE'),
+                ),
+                const SizedBox(height: 24),
+                const Center(
+                  child: Text(
+                    'SYSTEM LIVE • Version 1.0.0',
+                    style: TextStyle(
+                      color: textSecondary,
+                      fontSize: 11,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
-}
 
-class _SectionTitle extends StatelessWidget {
-  final String title;
+  Widget _header() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        const Text(
+          'My Profile',
+          style: TextStyle(
+            color: textPrimary,
+            fontSize: 25,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        IconButton(
+          onPressed: () => _showMessage('Settings'),
+          icon: const Icon(
+            Icons.settings_outlined,
+            color: purple,
+          ),
+        ),
+      ],
+    );
+  }
 
-  const _SectionTitle({required this.title});
+  Widget _profileHeader() {
+    return Center(
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: [pink, purple, Color(0xFFB99AF5)],
+              ),
+            ),
+            child: CircleAvatar(
+              radius: 53,
+              backgroundColor: lightPurple,
+              backgroundImage: profileImage.startsWith('http')
+                  ? NetworkImage(profileImage)
+                  : null,
+              child: profileImage.isEmpty
+                  ? const Icon(
+                Icons.person_rounded,
+                color: purple,
+                size: 58,
+              )
+                  : null,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            fullName,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: textPrimary,
+              fontSize: 21,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            username,
+            style: const TextStyle(
+              color: textSecondary,
+              fontSize: 14,
+            ),
+          ),
+          const SizedBox(height: 11),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 13,
+              vertical: 6,
+            ),
+            decoration: BoxDecoration(
+              color: lightPurple,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Text(
+              'SYSTEM LIVE MEMBER',
+              style: TextStyle(
+                color: purple,
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.8,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _statsCard() {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 19),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: border),
+        boxShadow: [
+          BoxShadow(
+            color: purple.withValues(alpha: 0.05),
+            blurRadius: 15,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: const Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          _ProfileStat(value: '0', label: 'Followers'),
+          _ProfileStat(value: '0', label: 'Following'),
+          _ProfileStat(value: '0', label: 'Likes'),
+        ],
+      ),
+    );
+  }
+
+  Widget _actionButton(
+      String title,
+      IconData icon,
+      VoidCallback onTap,
+      ) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(13),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(13),
+          gradient: const LinearGradient(
+            colors: [purple, pink],
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: Colors.white, size: 17),
+            const SizedBox(width: 7),
+            Flexible(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionTitle(String title) {
     return Text(
       title,
       style: const TextStyle(
-        color: ProfileColors.navy,
-        fontSize: 18,
+        color: textPrimary,
+        fontSize: 19,
         fontWeight: FontWeight.w800,
       ),
+    );
+  }
+
+  Widget _menuTile(
+      IconData icon,
+      String title,
+      String subtitle,
+      VoidCallback onTap,
+      ) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: border),
+      ),
+      child: ListTile(
+        onTap: onTap,
+        leading: Container(
+          height: 43,
+          width: 43,
+          decoration: BoxDecoration(
+            color: lightPurple,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, color: purple),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(
+            color: textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(
+            color: textSecondary,
+            fontSize: 11,
+          ),
+        ),
+        trailing: const Icon(
+          Icons.chevron_right,
+          color: textSecondary,
+        ),
+      ),
+    );
+  }
+
+  Widget _errorView() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.cloud_off_outlined,
+              color: purple,
+              size: 48,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Unable to load your profile',
+              style: TextStyle(
+                color: textPrimary,
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton(
+              onPressed: loadProfile,
+              child: const Text('Try Again'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$message is coming soon.')),
     );
   }
 }
@@ -330,138 +457,20 @@ class _ProfileStat extends StatelessWidget {
         Text(
           value,
           style: const TextStyle(
-            color: ProfileColors.navy,
+            color: Color(0xFF29213A),
             fontSize: 19,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.bold,
           ),
         ),
         const SizedBox(height: 5),
         Text(
           label,
           style: const TextStyle(
-            color: ProfileColors.grey,
-            fontSize: 11,
+            color: Color(0xFF81788F),
+            fontSize: 12,
           ),
         ),
       ],
-    );
-  }
-}
-
-class _ActionButton extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  const _ActionButton({
-    required this.title,
-    required this.icon,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Ink(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [
-                ProfileColors.pink,
-                ProfileColors.purple,
-              ],
-            ),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                color: Colors.white,
-                size: 17,
-              ),
-              const SizedBox(width: 7),
-              Flexible(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MenuTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-  final Color iconColor;
-
-  const _MenuTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.iconColor = ProfileColors.purple,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 2,
-        vertical: 3,
-      ),
-      onTap: onTap,
-      leading: Container(
-        height: 43,
-        width: 43,
-        decoration: BoxDecoration(
-          color: ProfileColors.lightPurple,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(
-          icon,
-          color: iconColor,
-          size: 21,
-        ),
-      ),
-      title: Text(
-        title,
-        style: const TextStyle(
-          color: ProfileColors.navy,
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: const TextStyle(
-          color: ProfileColors.grey,
-          fontSize: 11,
-        ),
-      ),
-      trailing: const Icon(
-        Icons.chevron_right_rounded,
-        color: ProfileColors.grey,
-        size: 21,
-      ),
     );
   }
 }
