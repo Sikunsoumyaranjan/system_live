@@ -5,9 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:livekit_client/livekit_client.dart';
+import 'package:system_live/modules/go_live/live_comment.dart';
 import 'package:system_live/services/livekit_service.dart';
 import 'package:system_live/modules/go_live/live_elapsed_timer.dart';
-import 'package:system_live/modules/go_live/live_gift_activity.dart';
+import 'package:system_live/modules/go_live/live_room_activity.dart';
 import 'package:system_live/modules/go_live/live_gift_leaderboard.dart';
 import 'package:system_live/modules/go_live/live_gifts.dart';
 
@@ -42,7 +43,7 @@ class _GoLiveScreenState extends State<GoLiveScreen>
   bool _broadcastBusy = false;
   bool _isLive = false;
   Stopwatch? _elapsed;
-  final _gifts = LiveGiftActivity();
+  final _activity = LiveRoomActivity();
   final _leaderboard = LiveGiftLeaderboard();
   Timer? _leaderboardUpdate;
   EventsListener<RoomEvent>? _roomEvents;
@@ -169,7 +170,7 @@ class _GoLiveScreenState extends State<GoLiveScreen>
             unawaited(_endLive());
           }
         })
-        ..on<DataReceivedEvent>(_receiveGiftEvent);
+        ..on<DataReceivedEvent>(_receiveRoomData);
       setState(() {
         _isLive = true;
         _elapsed = Stopwatch()..start();
@@ -187,7 +188,7 @@ class _GoLiveScreenState extends State<GoLiveScreen>
     }
   }
 
-  void _receiveGiftEvent(DataReceivedEvent event) {
+  void _receiveRoomData(DataReceivedEvent event) {
     if (!mounted || !_isLive || _broadcastBusy) return;
     final identity = event.participant?.identity ?? event.participantIdentity;
     if (!identity.startsWith('viewer-')) return;
@@ -207,12 +208,14 @@ class _GoLiveScreenState extends State<GoLiveScreen>
           .take(4)
           .join();
       final name = event.participant?.name ?? 'Viewer ${shortId.toUpperCase()}';
-      _gifts.record(name, gift);
+      _activity.recordGift(name, gift);
       _leaderboard.record(identity, name);
       _leaderboardUpdate ??= Timer(const Duration(milliseconds: 180), () {
         _leaderboardUpdate = null;
         unawaited(_publishLeaderboard());
       });
+    } else if (readLiveComment(event) case final comment?) {
+      _activity.recordComment(comment);
     }
   }
 
@@ -235,7 +238,7 @@ class _GoLiveScreenState extends State<GoLiveScreen>
     _leaderboardUpdate?.cancel();
     _leaderboardUpdate = null;
     _leaderboard.clear();
-    _gifts.clear();
+    _activity.clear();
     try {
       await _roomEvents?.dispose();
       _roomEvents = null;
@@ -335,7 +338,7 @@ class _GoLiveScreenState extends State<GoLiveScreen>
     _title.dispose();
     _elapsed?.stop();
     _leaderboardUpdate?.cancel();
-    _gifts.dispose();
+    _activity.dispose();
     unawaited(_roomEvents?.dispose());
     unawaited(
       _queueCamera(() async {
@@ -435,10 +438,7 @@ class _GoLiveScreenState extends State<GoLiveScreen>
                                 ),
                                 if (_isLive)
                                   Positioned.fill(
-                                    child: Align(
-                                      alignment: Alignment.bottomLeft,
-                                      child: LiveGiftFeed(activity: _gifts),
-                                    ),
+                                    child: LiveRoomFeed(activity: _activity),
                                   ),
                               ],
                             ),
@@ -455,7 +455,7 @@ class _GoLiveScreenState extends State<GoLiveScreen>
                   ],
                 ),
               ),
-              if (_isLive) LiveGiftEffects(activity: _gifts),
+              if (_isLive) LiveGiftEffects(activity: _activity),
             ],
           ),
         ),

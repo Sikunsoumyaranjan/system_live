@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:livekit_client/livekit_client.dart' show DataReceivedEvent;
+import 'package:system_live/modules/go_live/live_comment.dart';
 import 'package:system_live/modules/go_live/live_elapsed_timer.dart';
-import 'package:system_live/modules/go_live/live_gift_activity.dart';
+import 'package:system_live/modules/go_live/live_room_activity.dart';
 import 'package:system_live/modules/go_live/live_gift_leaderboard.dart';
 import 'package:system_live/modules/go_live/live_gifts.dart';
 import 'package:system_live/modules/go_live/live_viewer_screen.dart';
+import 'package:system_live/services/livekit_service.dart';
 
 void main() {
   testWidgets('Sample cards open a viewer preview on a narrow screen', (
@@ -37,7 +41,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Viewer preview'), findsOneWidget);
     expect(find.text('Creator'), findsOneWidget);
-    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+    final composer = find.byType(TextField);
+    final send = find.widgetWithIcon(IconButton, Icons.send_rounded);
+    expect(tester.widget<TextField>(composer).enabled, isTrue);
+    expect(tester.widget<IconButton>(send).onPressed, isNull);
+
+    await tester.enterText(composer, '  ');
+    await tester.pump();
+    expect(tester.widget<IconButton>(send).onPressed, isNull);
+    await tester.enterText(composer, 'Hello live!');
+    await tester.pump();
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('You  Hello live!'), findsOneWidget);
+    expect(tester.widget<TextField>(composer).controller!.text, isEmpty);
+
+    await tester.enterText(composer, 'From the keyboard');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+    expect(find.text('You  From the keyboard'), findsOneWidget);
 
     await tester.tap(find.text('+ Follow'));
     await tester.pumpAndSettle();
@@ -67,6 +89,10 @@ void main() {
     expect(find.text('You sent Crown'), findsOneWidget);
     expect(find.byType(LiveGiftPicker), findsNothing);
 
+    await tester.enterText(composer, 'After the crown');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+
     for (final gift in [LiveGift.rose, LiveGift.diamond, LiveGift.heart]) {
       await tester.tap(find.byTooltip('Open gifts'));
       await tester.pumpAndSettle();
@@ -78,20 +104,25 @@ void main() {
     }
 
     final feed = find.descendant(
-      of: find.byType(LiveGiftFeed),
+      of: find.byType(LiveRoomFeed),
       matching: find.byType(ListView),
     );
     final feedBounds = tester.getRect(feed);
-    for (final gift in LiveGift.values) {
-      final notice = tester.getRect(
-        find.ancestor(
-          of: find.text('You sent ${gift.label}'),
-          matching: find.byType(LiveGiftNotice),
-        ),
-      );
-      expect(notice.top, greaterThanOrEqualTo(feedBounds.top));
-      expect(notice.bottom, lessThanOrEqualTo(feedBounds.bottom));
+    var previousY = feedBounds.top;
+    for (final label in [
+      'You sent Crown',
+      'You  After the crown',
+      'You sent Rose',
+      'You sent Diamond',
+      'You sent Heart',
+    ]) {
+      final entry = find.descendant(of: feed, matching: find.text(label));
+      final bounds = tester.getRect(entry);
+      expect(bounds.top, greaterThan(previousY));
+      expect(bounds.bottom, lessThanOrEqualTo(feedBounds.bottom));
+      previousY = bounds.top;
     }
+    expect(find.text('You  From the keyboard').hitTestable(), findsNothing);
     expect(
       feedBounds.bottom,
       lessThanOrEqualTo(tester.getTopLeft(find.byType(TextField)).dy + 4),
@@ -109,50 +140,86 @@ void main() {
     expect(find.byType(LiveViewerScreen), findsNothing);
   });
 
-  testWidgets(
-    'Gift feed shows at most five rows and scrolls to earlier gifts',
-    (tester) async {
-      final activity = LiveGiftActivity();
-      addTearDown(activity.dispose);
-      for (var index = 1; index <= 12; index++) {
-        activity.record('Viewer $index', LiveGift.rose);
-      }
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              height: 450,
-              child: LiveGiftFeed(activity: activity),
-            ),
+  test(
+    'Live chat accepts room comments and ignores empty or unrelated packets',
+    () {
+      expect(
+        readLiveComment(
+          DataReceivedEvent(
+            participant: null,
+            data: '  Hello room  '.codeUnits,
+            topic: LiveKitService.liveChatTopic,
           ),
         ),
+        (sender: 'Viewer', message: 'Hello room'),
       );
-      for (var index = 8; index <= 12; index++) {
-        expect(
-          find.text('Viewer $index sent Rose').hitTestable(),
-          findsOneWidget,
-        );
-      }
-      expect(find.text('Viewer 7 sent Rose').hitTestable(), findsNothing);
-      await tester.scrollUntilVisible(find.text('Viewer 1 sent Rose'), 150);
-      expect(find.text('Viewer 1 sent Rose').hitTestable(), findsOneWidget);
-      activity.clear();
-      await tester.pump();
+      expect(
+        readLiveComment(
+          DataReceivedEvent(
+            participant: null,
+            data: '   '.codeUnits,
+            topic: LiveKitService.liveChatTopic,
+          ),
+        ),
+        isNull,
+      );
+      expect(
+        readLiveComment(
+          DataReceivedEvent(
+            participant: null,
+            data: 'rose'.codeUnits,
+            topic: LiveGift.topic,
+          ),
+        ),
+        isNull,
+      );
     },
   );
+
+  testWidgets('Mixed activity shows five rows and scrolls to earlier entries', (
+    tester,
+  ) async {
+    final activity = LiveRoomActivity();
+    addTearDown(activity.dispose);
+    for (var index = 1; index <= 12; index++) {
+      if (index.isEven) {
+        activity.recordGift('Viewer $index', LiveGift.rose);
+      } else {
+        activity.recordComment((sender: 'Viewer $index', message: 'Hi'));
+      }
+    }
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(height: 450, child: LiveRoomFeed(activity: activity)),
+        ),
+      ),
+    );
+    for (var index = 8; index <= 12; index++) {
+      final label = index.isEven
+          ? 'Viewer $index sent Rose'
+          : 'Viewer $index  Hi';
+      expect(find.text(label).hitTestable(), findsOneWidget);
+    }
+    expect(find.text('Viewer 7  Hi').hitTestable(), findsNothing);
+    await tester.scrollUntilVisible(find.text('Viewer 1  Hi'), 150);
+    expect(find.text('Viewer 1  Hi').hitTestable(), findsOneWidget);
+    activity.clear();
+    await tester.pump();
+  });
 
   testWidgets('Gift effects play sequentially after more than two gifts', (
     tester,
   ) async {
-    final gifts = LiveGiftActivity();
+    final gifts = LiveRoomActivity();
     addTearDown(gifts.dispose);
     await tester.pumpWidget(
       MaterialApp(home: LiveGiftEffects(activity: gifts)),
     );
     for (var index = 0; index < 4; index++) {
-      gifts.record('Viewer', LiveGift.rose);
+      gifts.recordGift('Viewer', LiveGift.rose);
     }
-    expect(gifts.history.single.count, 4);
+    expect((gifts.history.single as GiftNotice).count, 4);
 
     await tester.pump();
     for (var count = 1; count <= 4; count++) {

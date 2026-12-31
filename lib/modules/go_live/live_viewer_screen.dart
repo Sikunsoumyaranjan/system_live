@@ -4,8 +4,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
+import 'package:system_live/modules/go_live/live_comment.dart';
 import 'package:system_live/modules/go_live/live_elapsed_timer.dart';
-import 'package:system_live/modules/go_live/live_gift_activity.dart';
+import 'package:system_live/modules/go_live/live_room_activity.dart';
 import 'package:system_live/modules/go_live/live_gift_leaderboard.dart';
 import 'package:system_live/modules/go_live/live_gifts.dart';
 import 'package:system_live/services/livekit_service.dart';
@@ -40,8 +41,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
 
   final _liveKit = LiveKitService();
   final _message = TextEditingController();
-  final _comments = <({String sender, String message})>[];
-  final _gifts = LiveGiftActivity();
+  final _activity = LiveRoomActivity();
   final _previewLeaderboard = LiveGiftLeaderboard();
   final _ranks = ValueNotifier<List<GiftRank>>(const []);
   lk.EventsListener<lk.RoomEvent>? _roomEvents;
@@ -51,12 +51,12 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   bool _reacting = false;
   bool _following = false;
   bool _choosingGift = false;
-  bool _sendingGift = false;
   int _reaction = 0;
 
   bool get _preview => widget.roomName == null;
   bool get _watching => !_preview && _state == _ViewerState.watching;
-  bool get _canGive => (_watching || _preview) && !_sendingGift;
+  bool get _canChat => _preview || _watching;
+  bool get _canGive => _canChat && !_sending;
 
   @override
   void initState() {
@@ -158,19 +158,14 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     } else if (event.topic == LiveGift.topic) {
       final gift = LiveGift.fromPayload(event.data);
       if (gift != null)
-        _gifts.record(event.participant?.name ?? 'Viewer', gift);
+        _activity.recordGift(event.participant?.name ?? 'Viewer', gift);
     } else if (event.topic == LiveGiftLeaderboard.topic &&
         (event.participant?.identity ?? event.participantIdentity) ==
             LiveKitService.hostIdentity) {
       final ranks = LiveGiftLeaderboard.readSnapshot(event.data);
       if (ranks != null) _ranks.value = ranks;
-    } else if (event.topic == LiveKitService.liveChatTopic &&
-        event.data.length <= 1200) {
-      final message = utf8.decode(event.data, allowMalformed: true).trim();
-      if (message.isNotEmpty) {
-        final name = event.participant?.name;
-        _append(name == null || name.isEmpty ? 'Viewer' : name, message);
-      }
+    } else if (readLiveComment(event) case final comment?) {
+      _activity.recordComment(comment);
     }
   }
 
@@ -207,7 +202,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     }
     if (gift == null || !mounted) return;
     if (_preview) {
-      _gifts.record('You', gift);
+      _activity.recordGift('You', gift);
       _previewLeaderboard.record('preview-viewer', 'You');
       _ranks.value = _previewLeaderboard.ranked;
       return;
@@ -219,42 +214,52 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
       return;
     }
 
-    setState(() => _sendingGift = true);
+    if (_sending) return;
+    setState(() => _sending = true);
     try {
       await participant.publishData(
         gift.payload,
         reliable: true,
         topic: LiveGift.topic,
       );
-      if (mounted && _watching) _gifts.record('You', gift);
+      if (mounted && _watching) _activity.recordGift('You', gift);
     } catch (error) {
       _notice('Could not send the gift. Try again.');
     } finally {
-      if (mounted) setState(() => _sendingGift = false);
+      if (mounted) setState(() => _sending = false);
     }
-  }
-
-  void _append(String sender, String message) {
-    setState(() {
-      _comments.add((sender: sender, message: message));
-      if (_comments.length > 40) _comments.removeAt(0);
-    });
   }
 
   Future<void> _sendMessage() async {
     final text = _message.text.trim();
+    if (!_canChat || _sending || text.isEmpty) return;
+    final payload = utf8.encode(text);
+    if (payload.length > liveCommentMaxBytes) {
+      _notice('Shorten your message and try again.');
+      return;
+    }
+
+    if (_preview) {
+      _message.clear();
+      _activity.recordComment((sender: 'You', message: text));
+      return;
+    }
+
     final participant = _liveKit.room?.localParticipant;
-    if (!_watching || _sending || text.isEmpty || participant == null) return;
+    if (participant == null) {
+      _notice('The live connection is unavailable.');
+      return;
+    }
     setState(() => _sending = true);
     try {
       await participant.publishData(
-        utf8.encode(text),
+        payload,
         reliable: true,
         topic: LiveKitService.liveChatTopic,
       );
       if (mounted) {
         if (_message.text.trim() == text) _message.clear();
-        _append(participant.name, text);
+        _activity.recordComment((sender: 'You', message: text));
       }
     } catch (error) {
       _notice('Could not send the message.');
@@ -290,7 +295,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   @override
   void dispose() {
     _message.dispose();
-    _gifts.dispose();
+    _activity.dispose();
     _ranks.dispose();
     if (!_joining) unawaited(_leave());
     super.dispose();
@@ -394,7 +399,6 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                         audioMuted: host?.isMuted ?? true,
                         hasVideo: video != null,
                       ),
-                      showGifts: (_preview || _watching) && !keyboardOpen,
                     ),
                   ),
                   _composer(),
@@ -402,77 +406,37 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
               ),
             ),
             if ((_preview || _watching) && !keyboardOpen)
-              LiveGiftEffects(activity: _gifts),
+              LiveGiftEffects(activity: _activity),
           ],
         ),
       ),
     );
   }
 
-  Widget _activityArea({required Widget? status, required bool showGifts}) {
-    return LayoutBuilder(
-      builder: (context, constraints) => Stack(
-        fit: StackFit.expand,
-        children: [
-          Center(child: status),
-          Align(
-            alignment: Alignment.bottomLeft,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (showGifts) Flexible(child: LiveGiftFeed(activity: _gifts)),
-                if (_comments.isNotEmpty)
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: constraints.maxHeight * .35,
-                    ),
-                    child: _chatFeed(),
-                  ),
-              ],
-            ),
-          ),
-          if (_reaction > 0 && _watching)
-            Positioned(
-              right: 24,
-              bottom: 25,
-              child: IgnorePointer(
-                child: TweenAnimationBuilder<double>(
-                  key: ValueKey(_reaction),
-                  tween: Tween(begin: 1, end: 0),
-                  duration: const Duration(milliseconds: 900),
-                  builder: (_, value, child) => Transform.translate(
-                    offset: Offset(0, -30 * (1 - value)),
-                    child: Opacity(opacity: value, child: child),
-                  ),
-                  child: const Icon(Icons.favorite, color: _pink, size: 30),
+  Widget _activityArea({required Widget? status}) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Center(child: status),
+        LiveRoomFeed(activity: _activity),
+        if (_reaction > 0 && _watching)
+          Positioned(
+            right: 24,
+            bottom: 25,
+            child: IgnorePointer(
+              child: TweenAnimationBuilder<double>(
+                key: ValueKey(_reaction),
+                tween: Tween(begin: 1, end: 0),
+                duration: const Duration(milliseconds: 900),
+                builder: (_, value, child) => Transform.translate(
+                  offset: Offset(0, -30 * (1 - value)),
+                  child: Opacity(opacity: value, child: child),
                 ),
+                child: const Icon(Icons.favorite, color: _pink, size: 30),
               ),
             ),
-        ],
-      ),
-    );
-  }
-
-  Widget _chatFeed() {
-    return ListView.builder(
-      primary: false,
-      shrinkWrap: true,
-      reverse: true,
-      padding: const EdgeInsets.fromLTRB(14, 4, 48, 4),
-      itemCount: _comments.length,
-      itemBuilder: (_, index) {
-        final comment = _comments[_comments.length - index - 1];
-        return Align(
-          alignment: Alignment.centerLeft,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: _badge(
-              '${comment.sender}  ${comment.message}',
-              Icons.person_outline,
-            ),
           ),
-        );
-      },
+      ],
     );
   }
 
@@ -670,7 +634,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: TextField(
-              enabled: _watching,
+              enabled: _canChat,
               controller: _message,
               maxLength: 280,
               textInputAction: TextInputAction.send,
@@ -691,13 +655,17 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                   borderRadius: BorderRadius.circular(24),
                   borderSide: const BorderSide(color: Colors.white30),
                 ),
-                suffixIcon: IconButton(
-                  tooltip: 'Send message',
-                  onPressed: _watching && !_sending ? _sendMessage : null,
-                  icon: const Icon(
-                    Icons.send_rounded,
+                suffixIcon: ValueListenableBuilder(
+                  valueListenable: _message,
+                  builder: (_, value, _) => IconButton(
+                    tooltip: 'Send message',
+                    onPressed:
+                        _canChat && !_sending && value.text.trim().isNotEmpty
+                        ? _sendMessage
+                        : null,
                     color: Colors.white,
-                    size: 18,
+                    disabledColor: Colors.white38,
+                    icon: const Icon(Icons.send_rounded, size: 18),
                   ),
                 ),
               ),

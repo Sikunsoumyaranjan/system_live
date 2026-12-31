@@ -3,31 +3,64 @@ import 'dart:collection';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:system_live/modules/go_live/live_comment.dart';
 import 'package:system_live/modules/go_live/live_gifts.dart';
 
-typedef GiftNotice = ({String sender, LiveGift gift, int count});
+sealed class LiveActivityEntry {
+  const LiveActivityEntry();
+}
 
-class LiveGiftActivity extends ChangeNotifier {
+final class GiftNotice extends LiveActivityEntry {
+  const GiftNotice({
+    required this.sender,
+    required this.gift,
+    required this.count,
+  });
+
+  final String sender;
+  final LiveGift gift;
+  final int count;
+}
+
+final class CommentNotice extends LiveActivityEntry {
+  const CommentNotice(this.comment);
+
+  final LiveComment comment;
+}
+
+class LiveRoomActivity extends ChangeNotifier {
   static const _effectTime = Duration(milliseconds: 1200);
-  final _history = <GiftNotice>[];
+  final _history = <LiveActivityEntry>[];
   final _pending = Queue<GiftNotice>();
   Timer? _timer;
   GiftNotice? _effect;
   int _effectId = 0;
 
-  List<GiftNotice> get history => List.unmodifiable(_history);
+  List<LiveActivityEntry> get history => List.unmodifiable(_history);
 
-  void record(String sender, LiveGift gift) {
+  void recordComment(LiveComment comment) {
+    _insert(CommentNotice(comment));
+    notifyListeners();
+  }
+
+  void _insert(LiveActivityEntry entry) {
+    _history.insert(0, entry);
+    if (_history.length > 40) _history.removeLast();
+  }
+
+  void recordGift(String sender, LiveGift gift) {
     final previous = _history.firstOrNull;
-    final count = previous?.sender == sender && previous?.gift == gift
-        ? previous!.count + 1
+    final count =
+        previous is GiftNotice &&
+            previous.sender == sender &&
+            previous.gift == gift
+        ? previous.count + 1
         : 1;
-    final notice = (sender: sender, gift: gift, count: count);
+    final notice = GiftNotice(sender: sender, gift: gift, count: count);
     if (count > 1) {
       _history[0] = notice;
     } else {
-      _history.insert(0, notice);
-      if (_history.length > 30) _history.removeLast();
+      _insert(notice);
     }
 
     // Keep the feed current during bursts and cap the animation backlog.
@@ -64,14 +97,14 @@ class LiveGiftActivity extends ChangeNotifier {
   }
 }
 
-class LiveGiftFeed extends StatelessWidget {
-  const LiveGiftFeed({super.key, required this.activity});
+class LiveRoomFeed extends StatelessWidget {
+  const LiveRoomFeed({super.key, required this.activity});
 
   static const _visibleRows = 5;
   static const _rowGap = 5.0;
   static const _bottomPadding = 2.0;
 
-  final LiveGiftActivity activity;
+  final LiveRoomActivity activity;
 
   @override
   Widget build(BuildContext context) {
@@ -79,8 +112,8 @@ class LiveGiftFeed extends StatelessWidget {
     return ListenableBuilder(
       listenable: activity,
       builder: (context, _) {
-        final gifts = activity.history;
-        if (gifts.isEmpty) return const SizedBox.shrink();
+        final entries = activity.history;
+        if (entries.isEmpty) return const SizedBox.shrink();
 
         return Align(
           alignment: Alignment.bottomLeft,
@@ -90,24 +123,29 @@ class LiveGiftFeed extends StatelessWidget {
               maxHeight: rowExtent * _visibleRows + _bottomPadding,
             ),
             child: ListView.builder(
-              key: const PageStorageKey('live-gift-feed'),
+              key: const PageStorageKey('live-room-feed'),
               primary: false,
               reverse: true,
               shrinkWrap: true,
               padding: const EdgeInsets.fromLTRB(14, 0, 46, _bottomPadding),
               itemExtent: rowExtent,
-              itemCount: gifts.length,
+              itemCount: entries.length,
               itemBuilder: (context, index) {
-                final item = gifts[index];
                 return Align(
                   alignment: Alignment.centerLeft,
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: _rowGap),
-                    child: LiveGiftNotice(
-                      sender: item.sender,
-                      gift: item.gift,
-                      count: item.count,
-                    ),
+                    child: switch (entries[index]) {
+                      GiftNotice(:final sender, :final gift, :final count) =>
+                        LiveGiftNotice(
+                          sender: sender,
+                          gift: gift,
+                          count: count,
+                        ),
+                      CommentNotice(:final comment) => LiveCommentNotice(
+                        comment: comment,
+                      ),
+                    },
                   ),
                 );
               },
@@ -122,7 +160,7 @@ class LiveGiftFeed extends StatelessWidget {
 class LiveGiftEffects extends StatelessWidget {
   const LiveGiftEffects({super.key, required this.activity});
 
-  final LiveGiftActivity activity;
+  final LiveRoomActivity activity;
 
   @override
   Widget build(BuildContext context) {
@@ -186,7 +224,7 @@ class _GiftAnimation extends StatelessWidget {
 
     return RepaintBoundary(
       child: TweenAnimationBuilder<double>(
-        duration: LiveGiftActivity._effectTime,
+        duration: LiveRoomActivity._effectTime,
         tween: Tween(begin: 0, end: 1),
         child: LiveGiftImage(notice.gift, size: 88),
         builder: (context, progress, art) {
