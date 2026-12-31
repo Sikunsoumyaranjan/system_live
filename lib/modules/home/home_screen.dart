@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:system_live/modules/go_live/live_viewer_screen.dart';
+import 'package:system_live/services/livekit_service.dart';
 import 'package:system_live/services/api_services.dart';
 import 'package:system_live/core/constants/app_colors.dart';
 import 'package:system_live/modules/home/search_screen.dart';
@@ -39,7 +41,11 @@ class _HomeScreenState extends State<HomeScreen> {
     'assets/creators/banner_${(index + 1).toString().padLeft(2, '0')}.png',
   );
 
-  List<Map<String, dynamic>> liveCreators = [
+  List<Map<String, dynamic>> _activeRooms = [];
+  List<Map<String, dynamic>> get liveCreators =>
+      _activeRooms.isNotEmpty ? _activeRooms : _discoveryCreators;
+
+  List<Map<String, dynamic>> _discoveryCreators = [
     {
       'name': 'Riya Sharma',
       'image': 'assets/creators/creator_04.jpg',
@@ -120,7 +126,20 @@ class _HomeScreenState extends State<HomeScreen> {
     if (isLoading) return;
 
     setState(() => isLoading = true);
+    await Future.wait([_loadLiveRooms(), _loadDiscovery()]);
+    if (mounted) setState(() => isLoading = false);
+  }
 
+  Future<void> _loadLiveRooms() async {
+    try {
+      final rooms = await LiveKitService.activeRooms();
+      if (mounted) setState(() => _activeRooms = rooms);
+    } catch (error) {
+      debugPrint('Could not refresh active live rooms: $error');
+    }
+  }
+
+  Future<void> _loadDiscovery() async {
     try {
       final response = await ApiService.getHome();
       final data = response['data'];
@@ -133,16 +152,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
         if (mounted && rooms.isNotEmpty) {
           setState(() {
-            liveCreators = rooms;
+            _discoveryCreators = rooms;
           });
         }
       }
     } catch (e) {
       debugPrint('Home API Error: $e');
-    }
-
-    if (mounted) {
-      setState(() => isLoading = false);
     }
   }
 
@@ -157,7 +172,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String creatorImage(Map<String, dynamic> creator) {
+    if (creator['has_cover'] == true && creator['room_name'] is String) {
+      return LiveKitService.coverUrl(creator['room_name'] as String);
+    }
     return (creator['host_image'] ??
+        creator['thumbnail_url'] ??
         creator['image_url'] ??
         creator['profile_image'] ??
         creator['profileImage'] ??
@@ -172,6 +191,33 @@ class _HomeScreenState extends State<HomeScreen> {
     return (creator['title'] ?? 'Join the live conversation')
         .toString();
   }
+
+  Future<void> _openViewer(Map<String, dynamic> creator) async {
+    final startedAt = creator['started_at'];
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => LiveViewerScreen(
+          roomName: creator['room_name'] as String?,
+          hostName: creatorName(creator),
+          title: creatorTitle(creator),
+          cover: creatorImage(creator),
+          audioOnly: _creatorType(creator).contains('audio'),
+          startedAt: startedAt is int && startedAt > 0
+              ? DateTime.fromMillisecondsSinceEpoch(
+                  startedAt * 1000,
+                  isUtc: true,
+                )
+              : null,
+        ),
+      ),
+    );
+    if (mounted) unawaited(_loadLiveRooms());
+  }
+
+  String _creatorType(Map<String, dynamic> creator) =>
+      (creator['type'] ?? creator['media_type'] ?? creator['stream_type'] ?? 'video')
+          .toString()
+          .toLowerCase();
 
   int viewerCount(Map<String, dynamic> creator) {
     return int.tryParse(
@@ -227,12 +273,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return false;
       }
 
-      final type = (creator['type'] ??
-          creator['media_type'] ??
-          creator['stream_type'] ??
-          'video')
-          .toString()
-          .toLowerCase();
+      final type = _creatorType(creator);
 
       if (selectedFilter == 1) {
         return creator['is_following'] == true;
@@ -352,7 +393,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           const SizedBox(height: 26),
                           _sectionHeader(
                             'Trending Live',
-                            '${creators.length} Live',
+                            '${creators.length} ${_activeRooms.isEmpty ? 'previews' : 'live'}',
                           ),
                           const SizedBox(height: 14),
                           _creatorStories(),
@@ -686,36 +727,39 @@ class _HomeScreenState extends State<HomeScreen> {
         itemBuilder: (context, index) {
           final creator = liveCreators[index];
 
-          return SizedBox(
-            width: 75,
-            child: Column(
-              children: [
-                Container(
-                  width: 57,
-                  height: 57,
-                  padding: const EdgeInsets.all(2.5),
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: AppColors.brandGradient,
-                  ),
-                  child: ClipOval(
-                    child: creatorImageWidget(
-                      creatorImage(creator),
+          return GestureDetector(
+            onTap: () => _openViewer(creator),
+            child: SizedBox(
+              width: 75,
+              child: Column(
+                children: [
+                  Container(
+                    width: 57,
+                    height: 57,
+                    padding: const EdgeInsets.all(2.5),
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: AppColors.brandGradient,
+                    ),
+                    child: ClipOval(
+                      child: creatorImageWidget(
+                        creatorImage(creator),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  creatorName(creator),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
+                  const SizedBox(height: 5),
+                  Text(
+                    creatorName(creator),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           );
         },
@@ -730,16 +774,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final name = creatorName(creator);
     final viewers = viewerCount(creator);
     final title = creatorTitle(creator);
+    final isPreview = creator['room_name'] == null;
 
     return GestureDetector(
-      onTap: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Opening $name live stream'),
-            duration: const Duration(seconds: 1),
-          ),
-        );
-      },
+      onTap: () => _openViewer(creator),
       child: Container(
         decoration: BoxDecoration(
           color: AppColors.card,
@@ -778,17 +816,17 @@ class _HomeScreenState extends State<HomeScreen> {
                         color: AppColors.error,
                         borderRadius: BorderRadius.circular(7),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.circle,
                             size: 6,
                             color: Colors.white,
                           ),
-                          SizedBox(width: 4),
+                          const SizedBox(width: 4),
                           Text(
-                            'LIVE',
-                            style: TextStyle(
+                            isPreview ? 'PREVIEW' : 'LIVE',
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 9,
                               fontWeight: FontWeight.w900,
@@ -798,7 +836,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
-                  Positioned(
+                  if (!isPreview) Positioned(
                     right: 9,
                     top: 9,
                     child: Container(

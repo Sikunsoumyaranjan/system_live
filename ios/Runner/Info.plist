@@ -26,6 +26,12 @@
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
+		<key>NSCameraUsageDescription</key>
+		<string>Show your camera preview and share video when you go live.</string>
+		<key>NSMicrophoneUsageDescription</key>
+		<string>Share your voice in live broadcasts when your microphone is on.</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>Choose a cover photo for your live broadcast.</string>
 		<key>UIApplicationSceneManifest</key>
 		<dict>
 			<key>UIApplicationSupportsMultipleScenes</key>
