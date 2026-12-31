@@ -79,7 +79,7 @@ async function hostToken(req, res) {
     room: roomName,
     canPublish: true,
     canSubscribe: false,
-    canPublishData: false,
+    canPublishData: true,
     canPublishSources: audioOnly
       ? [TrackSource.MICROPHONE]
       : [TrackSource.CAMERA, TrackSource.MICROPHONE],

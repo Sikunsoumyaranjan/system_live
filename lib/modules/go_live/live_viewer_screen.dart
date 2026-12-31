@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:system_live/modules/go_live/live_elapsed_timer.dart';
+import 'package:system_live/modules/go_live/live_gift_activity.dart';
+import 'package:system_live/modules/go_live/live_gift_leaderboard.dart';
+import 'package:system_live/modules/go_live/live_gifts.dart';
 import 'package:system_live/services/livekit_service.dart';
 
 enum _ViewerState { joining, watching, reconnecting, ended, failed }
@@ -38,15 +41,22 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   final _liveKit = LiveKitService();
   final _message = TextEditingController();
   final _comments = <({String sender, String message})>[];
+  final _gifts = LiveGiftActivity();
+  final _previewLeaderboard = LiveGiftLeaderboard();
+  final _ranks = ValueNotifier<List<GiftRank>>(const []);
   lk.EventsListener<lk.RoomEvent>? _roomEvents;
   _ViewerState _state = _ViewerState.joining;
   bool _joining = false;
   bool _sending = false;
   bool _reacting = false;
+  bool _following = false;
+  bool _choosingGift = false;
+  bool _sendingGift = false;
   int _reaction = 0;
 
   bool get _preview => widget.roomName == null;
   bool get _watching => !_preview && _state == _ViewerState.watching;
+  bool get _canGive => (_watching || _preview) && !_sendingGift;
 
   @override
   void initState() {
@@ -104,6 +114,20 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
       return;
     }
     setState(() => _state = _ViewerState.watching);
+    unawaited(_requestLeaderboard(room));
+  }
+
+  Future<void> _requestLeaderboard(lk.Room room) async {
+    try {
+      await room.localParticipant?.publishData(
+        const [1],
+        reliable: true,
+        topic: LiveGiftLeaderboard.requestTopic,
+        destinationIdentities: const [LiveKitService.hostIdentity],
+      );
+    } catch (error) {
+      debugPrint('Live gift leaderboard request: $error');
+    }
   }
 
   void _refresh() {
@@ -131,6 +155,15 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     if (!mounted || !_watching) return;
     if (event.topic == LiveKitService.liveReactionTopic) {
       setState(() => _reaction++);
+    } else if (event.topic == LiveGift.topic) {
+      final gift = LiveGift.fromPayload(event.data);
+      if (gift != null)
+        _gifts.record(event.participant?.name ?? 'Viewer', gift);
+    } else if (event.topic == LiveGiftLeaderboard.topic &&
+        (event.participant?.identity ?? event.participantIdentity) ==
+            LiveKitService.hostIdentity) {
+      final ranks = LiveGiftLeaderboard.readSnapshot(event.data);
+      if (ranks != null) _ranks.value = ranks;
     } else if (event.topic == LiveKitService.liveChatTopic &&
         event.data.length <= 1200) {
       final message = utf8.decode(event.data, allowMalformed: true).trim();
@@ -138,6 +171,66 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
         final name = event.participant?.name;
         _append(name == null || name.isEmpty ? 'Viewer' : name, message);
       }
+    }
+  }
+
+  void _openLeaderboard() {
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        backgroundColor: const Color(0xFF251232),
+        builder: (_) => GiftLeaderboardSheet(ranks: _ranks),
+      ),
+    );
+  }
+
+  Future<void> _openGifts() async {
+    if (!_canGive || _choosingGift) return;
+    _choosingGift = true;
+    FocusManager.instance.primaryFocus?.unfocus();
+    LiveGift? gift;
+    try {
+      gift = await showModalBottomSheet<LiveGift>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        backgroundColor: const Color(0xFF251232),
+        builder: (_) =>
+            LiveGiftPicker(hostName: widget.hostName, preview: _preview),
+      );
+    } finally {
+      _choosingGift = false;
+    }
+    if (gift == null || !mounted) return;
+    if (_preview) {
+      _gifts.record('You', gift);
+      _previewLeaderboard.record('preview-viewer', 'You');
+      _ranks.value = _previewLeaderboard.ranked;
+      return;
+    }
+
+    final participant = _liveKit.room?.localParticipant;
+    if (!_watching || participant == null) {
+      _notice('The live connection is unavailable.');
+      return;
+    }
+
+    setState(() => _sendingGift = true);
+    try {
+      await participant.publishData(
+        gift.payload,
+        reliable: true,
+        topic: LiveGift.topic,
+      );
+      if (mounted && _watching) _gifts.record('You', gift);
+    } catch (error) {
+      _notice('Could not send the gift. Try again.');
+    } finally {
+      if (mounted) setState(() => _sendingGift = false);
     }
   }
 
@@ -197,6 +290,8 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   @override
   void dispose() {
     _message.dispose();
+    _gifts.dispose();
+    _ranks.dispose();
     if (!_joining) unawaited(_leave());
     super.dispose();
   }
@@ -211,7 +306,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
         _watching && camera?.muted == false && track is lk.RemoteVideoTrack
         ? track
         : null;
-    final screenSize = MediaQuery.sizeOf(context);
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -251,83 +346,133 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                   _header(room?.remoteParticipants.length ?? 0),
                   Padding(
                     padding: const EdgeInsets.only(left: 14, right: 14, top: 5),
-                    child: _badge(
-                      _preview ? 'Viewer preview' : widget.title,
-                      widget.audioOnly
-                          ? Icons.graphic_eq
-                          : Icons.videocam_outlined,
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: _badge(
+                            _preview ? 'Viewer preview' : widget.title,
+                            widget.audioOnly
+                                ? Icons.graphic_eq
+                                : Icons.videocam_outlined,
+                          ),
+                        ),
+                        if ((_preview || _watching) && !keyboardOpen) ...[
+                          const Spacer(),
+                          const SizedBox(width: 6),
+                          _giftCallout(),
+                        ],
+                      ],
                     ),
                   ),
-                  if (_watching && widget.startedAt != null)
+                  if (_watching || _preview)
                     Padding(
-                      padding: const EdgeInsets.only(left: 14, top: 6),
-                      child: LiveElapsedTimer(
-                        elapsed: () =>
-                            DateTime.now().difference(widget.startedAt!),
+                      padding: const EdgeInsets.fromLTRB(14, 2, 14, 0),
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: ValueListenableBuilder(
+                              valueListenable: _ranks,
+                              builder: (_, ranks, _) => GiftLeaderboardButton(
+                                ranks: ranks,
+                                onPressed: _openLeaderboard,
+                              ),
+                            ),
+                          ),
+                          if (widget.startedAt case final startedAt?) ...[
+                            const SizedBox(width: 8),
+                            LiveElapsedTimer(
+                              elapsed: () =>
+                                  DateTime.now().difference(startedAt),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   Expanded(
-                    child: Center(
-                      child: _status(
+                    child: _activityArea(
+                      status: _status(
                         audioMuted: host?.isMuted ?? true,
                         hasVideo: video != null,
                       ),
+                      showGifts: (_preview || _watching) && !keyboardOpen,
                     ),
                   ),
-                  if (_reaction > 0 && _watching)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 24),
-                        child: TweenAnimationBuilder<double>(
-                          key: ValueKey(_reaction),
-                          tween: Tween(begin: 1, end: 0),
-                          duration: const Duration(milliseconds: 900),
-                          builder: (_, value, child) => Transform.translate(
-                            offset: Offset(0, -30 * (1 - value)),
-                            child: Opacity(opacity: value, child: child),
-                          ),
-                          child: const Icon(
-                            Icons.favorite,
-                            color: _pink,
-                            size: 30,
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (_comments.isNotEmpty)
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: screenSize.height * .22,
-                      ),
-                      child: ListView.builder(
-                        shrinkWrap: true,
-                        reverse: true,
-                        padding: const EdgeInsets.fromLTRB(14, 4, 48, 4),
-                        itemCount: _comments.length,
-                        itemBuilder: (_, index) {
-                          final comment =
-                              _comments[_comments.length - index - 1];
-                          return Align(
-                            alignment: Alignment.centerLeft,
-                            child: Padding(
-                              padding: const EdgeInsets.only(bottom: 4),
-                              child: _badge(
-                                '${comment.sender}  ${comment.message}',
-                                Icons.person_outline,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
                   _composer(),
                 ],
               ),
             ),
+            if ((_preview || _watching) && !keyboardOpen)
+              LiveGiftEffects(activity: _gifts),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _activityArea({required Widget? status, required bool showGifts}) {
+    return LayoutBuilder(
+      builder: (context, constraints) => Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(child: status),
+          Align(
+            alignment: Alignment.bottomLeft,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (showGifts) Flexible(child: LiveGiftFeed(activity: _gifts)),
+                if (_comments.isNotEmpty)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: constraints.maxHeight * .35,
+                    ),
+                    child: _chatFeed(),
+                  ),
+              ],
+            ),
+          ),
+          if (_reaction > 0 && _watching)
+            Positioned(
+              right: 24,
+              bottom: 25,
+              child: IgnorePointer(
+                child: TweenAnimationBuilder<double>(
+                  key: ValueKey(_reaction),
+                  tween: Tween(begin: 1, end: 0),
+                  duration: const Duration(milliseconds: 900),
+                  builder: (_, value, child) => Transform.translate(
+                    offset: Offset(0, -30 * (1 - value)),
+                    child: Opacity(opacity: value, child: child),
+                  ),
+                  child: const Icon(Icons.favorite, color: _pink, size: 30),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _chatFeed() {
+    return ListView.builder(
+      primary: false,
+      shrinkWrap: true,
+      reverse: true,
+      padding: const EdgeInsets.fromLTRB(14, 4, 48, 4),
+      itemCount: _comments.length,
+      itemBuilder: (_, index) {
+        final comment = _comments[_comments.length - index - 1];
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: _badge(
+              '${comment.sender}  ${comment.message}',
+              Icons.person_outline,
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -373,24 +518,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
           ),
           const SizedBox(width: 6),
           if (_watching || _preview) ...[
-            Tooltip(
-              message: 'Following is unavailable in this view',
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [_pink, Color(0xFF9C03DD)],
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                  child: Text(
-                    '+ Follow',
-                    style: TextStyle(color: Colors.white, fontSize: 11),
-                  ),
-                ),
-              ),
-            ),
+            _followButton(),
             const SizedBox(width: 6),
           ],
           if (_watching) _badge('$viewerCount', Icons.people_alt_rounded),
@@ -402,6 +530,65 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _followButton() {
+    const radius = BorderRadius.all(Radius.circular(24));
+    return Tooltip(
+      message: _following ? 'Unfollow for this live' : 'Follow for this live',
+      child: Semantics(
+        toggled: _following,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: Ink(
+            decoration: BoxDecoration(
+              color: _following ? _glass : null,
+              gradient: _following
+                  ? null
+                  : const LinearGradient(colors: [_pink, Color(0xFF9C03DD)]),
+              border: Border.all(color: const Color(0x80FF9BDE)),
+              borderRadius: radius,
+            ),
+            child: TextButton(
+              onPressed: () => setState(() => _following = !_following),
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 34),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                textStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              child: Text(_following ? 'Following' : '+ Follow'),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _giftCallout() {
+    return OutlinedButton.icon(
+      onPressed: _canGive ? _openGifts : null,
+      style: OutlinedButton.styleFrom(
+        backgroundColor: const Color(0xD7691681),
+        foregroundColor: Colors.white,
+        side: const BorderSide(color: Color(0xFFDD75FA)),
+        minimumSize: const Size(0, 36),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+      ),
+      icon: Image.asset(
+        'assets/images/home/ic_gift.png',
+        width: 20,
+        height: 20,
+        excludeFromSemantics: true,
+      ),
+      label: const Text('Send Gift'),
     );
   }
 
@@ -471,11 +658,13 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
       child: Row(
         children: [
-          Tooltip(
-            message: 'Gifts are unavailable in this view',
-            child: CircleAvatar(
+          IconButton(
+            tooltip: 'Open gifts',
+            onPressed: _canGive ? _openGifts : null,
+            icon: const Icon(Icons.card_giftcard_rounded, color: Colors.white),
+            style: IconButton.styleFrom(
               backgroundColor: _pink,
-              child: const Icon(Icons.card_giftcard, color: Colors.white),
+              disabledBackgroundColor: _glass,
             ),
           ),
           const SizedBox(width: 8),

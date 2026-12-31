@@ -7,6 +7,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:system_live/services/livekit_service.dart';
 import 'package:system_live/modules/go_live/live_elapsed_timer.dart';
+import 'package:system_live/modules/go_live/live_gift_activity.dart';
+import 'package:system_live/modules/go_live/live_gift_leaderboard.dart';
+import 'package:system_live/modules/go_live/live_gifts.dart';
 
 class GoLiveScreen extends StatefulWidget {
   const GoLiveScreen({super.key});
@@ -39,6 +42,9 @@ class _GoLiveScreenState extends State<GoLiveScreen>
   bool _broadcastBusy = false;
   bool _isLive = false;
   Stopwatch? _elapsed;
+  final _gifts = LiveGiftActivity();
+  final _leaderboard = LiveGiftLeaderboard();
+  Timer? _leaderboardUpdate;
   EventsListener<RoomEvent>? _roomEvents;
 
   bool get _audioOnly => _category == _audioLive;
@@ -162,7 +168,8 @@ class _GoLiveScreenState extends State<GoLiveScreen>
             _message('The live connection ended.');
             unawaited(_endLive());
           }
-        });
+        })
+        ..on<DataReceivedEvent>(_receiveGiftEvent);
       setState(() {
         _isLive = true;
         _elapsed = Stopwatch()..start();
@@ -180,8 +187,55 @@ class _GoLiveScreenState extends State<GoLiveScreen>
     }
   }
 
+  void _receiveGiftEvent(DataReceivedEvent event) {
+    if (!mounted || !_isLive || _broadcastBusy) return;
+    final identity = event.participant?.identity ?? event.participantIdentity;
+    if (!identity.startsWith('viewer-')) return;
+
+    if (event.topic == LiveGiftLeaderboard.requestTopic) {
+      if (!_leaderboard.isEmpty) {
+        unawaited(_publishLeaderboard(to: identity));
+      }
+    } else if (event.topic == LiveGift.topic) {
+      final gift = LiveGift.fromPayload(event.data);
+      if (gift == null) return;
+
+      // The token service gives each guest a public label derived from its ID.
+      final shortId = identity
+          .substring('viewer-'.length)
+          .characters
+          .take(4)
+          .join();
+      final name = event.participant?.name ?? 'Viewer ${shortId.toUpperCase()}';
+      _gifts.record(name, gift);
+      _leaderboard.record(identity, name);
+      _leaderboardUpdate ??= Timer(const Duration(milliseconds: 180), () {
+        _leaderboardUpdate = null;
+        unawaited(_publishLeaderboard());
+      });
+    }
+  }
+
+  Future<void> _publishLeaderboard({String? to}) async {
+    if (!_isLive || _broadcastBusy) return;
+    try {
+      await _liveKit.room?.localParticipant?.publishData(
+        _leaderboard.snapshot(),
+        reliable: true,
+        topic: LiveGiftLeaderboard.topic,
+        destinationIdentities: to == null ? null : [to],
+      );
+    } catch (error) {
+      debugPrint('Live gift leaderboard: $error');
+    }
+  }
+
   Future<void> _endLive() async {
     setState(() => _broadcastBusy = true);
+    _leaderboardUpdate?.cancel();
+    _leaderboardUpdate = null;
+    _leaderboard.clear();
+    _gifts.clear();
     try {
       await _roomEvents?.dispose();
       _roomEvents = null;
@@ -280,6 +334,8 @@ class _GoLiveScreenState extends State<GoLiveScreen>
     _foreground = false;
     _title.dispose();
     _elapsed?.stop();
+    _leaderboardUpdate?.cancel();
+    _gifts.dispose();
     unawaited(_roomEvents?.dispose());
     unawaited(
       _queueCamera(() async {
@@ -369,8 +425,22 @@ class _GoLiveScreenState extends State<GoLiveScreen>
                           if (_elapsed case final elapsed?)
                             LiveElapsedTimer(elapsed: () => elapsed.elapsed),
                           Expanded(
-                            child: Center(
-                              child: track != null ? null : _previewStatus(),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Center(
+                                  child: track != null
+                                      ? null
+                                      : _previewStatus(),
+                                ),
+                                if (_isLive)
+                                  Positioned.fill(
+                                    child: Align(
+                                      alignment: Alignment.bottomLeft,
+                                      child: LiveGiftFeed(activity: _gifts),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                           _detailsPanel(),
@@ -385,6 +455,7 @@ class _GoLiveScreenState extends State<GoLiveScreen>
                   ],
                 ),
               ),
+              if (_isLive) LiveGiftEffects(activity: _gifts),
             ],
           ),
         ),
