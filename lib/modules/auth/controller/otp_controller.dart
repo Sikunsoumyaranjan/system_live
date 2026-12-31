@@ -5,6 +5,8 @@ import 'package:get/get.dart';
 import 'package:system_live/services/api_services.dart';
 
 class OtpController extends GetxController {
+  static const previewEnabled = bool.fromEnvironment('OTP_UI_PREVIEW');
+
   final otpController = TextEditingController();
 
   final otp = ''.obs;
@@ -15,6 +17,7 @@ class OtpController extends GetxController {
   final phoneNumber = ''.obs;
 
   Timer? _timer;
+  bool isPreview = false;
 
   static const Color pink = Color(0xFFFF4FA3);
   static const Color purple = Color(0xFF9B6BFF);
@@ -35,9 +38,12 @@ class OtpController extends GetxController {
   void onInit() {
     super.onInit();
 
-    phoneNumber.value = Get.arguments?['phone']?.toString() ?? '';
-
-    startTimer();
+    final arguments = Get.arguments;
+    if (arguments is Map) {
+      phoneNumber.value = arguments['phone']?.toString() ?? '';
+      isPreview = previewEnabled && arguments['preview'] == true;
+    }
+    if (!isPreview) startTimer();
   }
 
   void onOtpChanged(String value) {
@@ -49,29 +55,24 @@ class OtpController extends GetxController {
 
     secondsRemaining.value = 30;
 
-    _timer = Timer.periodic(
-      const Duration(seconds: 1),
-          (timer) {
-        if (secondsRemaining.value > 0) {
-          secondsRemaining.value--;
-        } else {
-          timer.cancel();
-        }
-      },
-    );
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (secondsRemaining.value > 0) {
+        secondsRemaining.value--;
+      } else {
+        timer.cancel();
+      }
+    });
   }
 
   Future<void> resendOtp() async {
-    if (secondsRemaining.value > 0 || isResending.value) {
+    if (isPreview || secondsRemaining.value > 0 || isResending.value) {
       return;
     }
 
     try {
       isResending.value = true;
 
-      await ApiService.sendOtp(
-        phone: cleanPhoneNumber,
-      );
+      await ApiService.sendOtp(phone: cleanPhoneNumber);
 
       otpController.clear();
       otp.value = '';
@@ -86,10 +87,7 @@ class OtpController extends GetxController {
         colorText: navy,
         borderRadius: 14,
         margin: const EdgeInsets.all(14),
-        icon: const Icon(
-          Icons.check_circle_rounded,
-          color: purple,
-        ),
+        icon: const Icon(Icons.check_circle_rounded, color: purple),
       );
     } catch (error) {
       Get.snackbar(
@@ -100,10 +98,7 @@ class OtpController extends GetxController {
         colorText: navy,
         borderRadius: 14,
         margin: const EdgeInsets.all(14),
-        icon: const Icon(
-          Icons.error_outline_rounded,
-          color: pink,
-        ),
+        icon: const Icon(Icons.error_outline_rounded, color: pink),
       );
     } finally {
       isResending.value = false;
@@ -111,10 +106,10 @@ class OtpController extends GetxController {
   }
 
   Future<void> verifyOtp() async {
+    if (isPreview) return;
     final enteredOtp = otp.value.trim();
 
-    if (enteredOtp.length != 6 ||
-        !RegExp(r'^\d{6}$').hasMatch(enteredOtp)) {
+    if (enteredOtp.length != 6 || !RegExp(r'^\d{6}$').hasMatch(enteredOtp)) {
       Get.snackbar(
         'Incomplete OTP',
         'Please enter all 6 digits.',
@@ -123,10 +118,7 @@ class OtpController extends GetxController {
         colorText: navy,
         borderRadius: 14,
         margin: const EdgeInsets.all(14),
-        icon: const Icon(
-          Icons.info_outline_rounded,
-          color: pink,
-        ),
+        icon: const Icon(Icons.info_outline_rounded, color: pink),
       );
       return;
     }
@@ -150,26 +142,21 @@ class OtpController extends GetxController {
           colorText: navy,
           borderRadius: 14,
           margin: const EdgeInsets.all(14),
-          icon: const Icon(
-            Icons.verified_rounded,
-            color: purple,
-          ),
+          icon: const Icon(Icons.verified_rounded, color: purple),
         );
 
         Get.offAllNamed('/home');
       } else {
         Get.snackbar(
           'Verification Failed',
-          result['message']?.toString() ?? 'Please check your OTP and try again.',
+          result['message']?.toString() ??
+              'Please check your OTP and try again.',
           snackPosition: SnackPosition.BOTTOM,
           backgroundColor: const Color(0xFFFFEFF6),
           colorText: navy,
           borderRadius: 14,
           margin: const EdgeInsets.all(14),
-          icon: const Icon(
-            Icons.error_outline_rounded,
-            color: pink,
-          ),
+          icon: const Icon(Icons.error_outline_rounded, color: pink),
         );
       }
     } catch (error) {
@@ -181,10 +168,7 @@ class OtpController extends GetxController {
         colorText: navy,
         borderRadius: 14,
         margin: const EdgeInsets.all(14),
-        icon: const Icon(
-          Icons.error_outline_rounded,
-          color: pink,
-        ),
+        icon: const Icon(Icons.error_outline_rounded, color: pink),
       );
     } finally {
       isLoading.value = false;

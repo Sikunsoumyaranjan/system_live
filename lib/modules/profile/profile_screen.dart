@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:system_live/app/routes/app_routes.dart';
+import 'package:system_live/services/api_services.dart';
 
 class ProfileColors {
   static const Color pink = Color(0xFFFF4FA3);
@@ -9,8 +12,30 @@ class ProfileColors {
   static const Color lightPurple = Color(0xFFF5F0FF);
 }
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  bool _signingOut = false;
+
+  Future<void> _logout() async {
+    if (_signingOut) return;
+    setState(() => _signingOut = true);
+    try {
+      await ApiService.clearToken();
+      if (mounted) Get.offAllNamed(AppRoutes.login);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _signingOut = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not sign out. Please try again.')),
+      );
+    }
+  }
 
   void _message(BuildContext context, String message) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -44,6 +69,10 @@ class ProfileScreen extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
+                  ),
+                  TextButton(
+                    onPressed: () => Get.toNamed(AppRoutes.onboarding),
+                    child: const Text('Sign in'),
                   ),
                   IconButton(
                     onPressed: () => _message(context, 'Settings'),
@@ -242,10 +271,10 @@ class ProfileScreen extends StatelessWidget {
 
               _MenuTile(
                 icon: Icons.logout_rounded,
-                title: 'Logout',
+                title: _signingOut ? 'Signing out…' : 'Logout',
                 subtitle: 'Sign out of your account',
                 iconColor: ProfileColors.pink,
-                onTap: () => _message(context, 'Logout'),
+                onTap: _logout,
               ),
 
               const SizedBox(height: 25),

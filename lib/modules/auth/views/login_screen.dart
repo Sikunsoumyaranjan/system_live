@@ -1,401 +1,189 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-
+import 'package:system_live/app/routes/app_routes.dart';
+import 'package:system_live/app/widgets/entry_design.dart';
+import 'package:system_live/core/constants/app_colors.dart';
 import 'package:system_live/modules/auth/controller/login_controller.dart';
-import 'package:system_live/modules/auth/system_live_wordmark.dart';
+import 'package:system_live/modules/auth/controller/otp_controller.dart';
 
 class LoginScreen extends GetView<LoginController> {
   const LoginScreen({super.key});
 
-  static const Color background = Color(0xFFFFFBFE);
-  static const Color pink = Color(0xFFFF4FA3);
-  static const Color purple = Color(0xFF9B6BFF);
-  static const Color navy = Color(0xFF25213B);
-  static const Color secondary = Color(0xFF858096);
-  static const Color lightPink = Color(0xFFFFEFF6);
-  static const Color lightPurple = Color(0xFFF3EDFF);
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: background,
-      resizeToAvoidBottomInset: true,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _backButton(),
-            Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 25),
-                child: Column(
-                  children: [
-                    const SizedBox(height: 24),
-
-                    const SystemLiveWordmark(
-                      fontSize: 34,
-                      showUnderline: true,
+    return EntryScaffold(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 38, 24, 24),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const EntryBrand(logoSize: 99, fontSize: 29),
+                const SizedBox(height: 24),
+                const Text(
+                  'Login to Continue',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: entryInk,
+                    fontSize: 26,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                const Text(
+                  'Get into live streaming, chat and start earning with creators.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 15,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                _phoneField(),
+                const SizedBox(height: 15),
+                Obx(
+                  () => EntryButton(
+                    label: 'Continue with Phone',
+                    busy: controller.isLoading.value,
+                    onPressed: controller.sendOtp,
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 15, horizontal: 20),
+                  child: Row(
+                    children: [
+                      Expanded(child: Divider(color: Color(0xFFCABDD8))),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 14),
+                        child: Text(
+                          'OR',
+                          style: TextStyle(
+                            color: entryInk,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Expanded(child: Divider(color: Color(0xFFCABDD8))),
+                    ],
+                  ),
+                ),
+                Tooltip(
+                  message: 'Google sign-in is unavailable',
+                  child: OutlinedButton.icon(
+                    onPressed: null,
+                    style: OutlinedButton.styleFrom(
+                      disabledForegroundColor: AppColors.textSecondary,
+                      minimumSize: const Size.fromHeight(48),
+                      side: const BorderSide(color: Color(0xFFD9C8E7)),
                     ),
-
-                    const SizedBox(height: 45),
-
-                    _illustration(),
-
-                    const SizedBox(height: 30),
-
-                    const Text(
-                      'Welcome to',
+                    icon: ShaderMask(
+                      blendMode: BlendMode.srcIn,
+                      shaderCallback: const SweepGradient(
+                        colors: [
+                          Color(0xFF4285F4),
+                          Color(0xFF34A853),
+                          Color(0xFFFBBC05),
+                          Color(0xFFEA4335),
+                          Color(0xFF4285F4),
+                        ],
+                      ).createShader,
+                      child: const Text(
+                        'G',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 21,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                    label: const Text(
+                      'Continue with Google',
                       style: TextStyle(
-                        color: navy,
-                        fontSize: 25,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-
-                    const SizedBox(height: 5),
-
-                    const Text(
-                      'SYSTEM LIVE',
-                      style: TextStyle(
-                        color: purple,
-                        fontSize: 30,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
-                      ),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Image.asset(
+                  'assets/images/login/reference_login.png',
+                  height: 121,
+                  fit: BoxFit.contain,
+                  excludeFromSemantics: true,
+                ),
+                if (OtpController.previewEnabled)
+                  TextButton(
+                    onPressed: () => Get.toNamed(
+                      AppRoutes.otp,
+                      arguments: {'preview': true, 'phone': '+91 ••••• •••••'},
                     ),
-
-                    const SizedBox(height: 12),
-
-                    const Text(
-                      'Enter your mobile number to connect\n'
-                          'with creators and join the community.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: secondary,
-                        fontSize: 15,
-                        height: 1.6,
-                      ),
-                    ),
-
-                    const SizedBox(height: 35),
-
-                    _phoneInput(),
-
-                    const SizedBox(height: 22),
-
-                    _sendOtpButton(),
-
-                    const SizedBox(height: 25),
-
-                    _secureNote(),
-
-                    const SizedBox(height: 30),
-
-                    _footer(),
-
-                    const SizedBox(height: 25),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _backButton() {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Padding(
-        padding: const EdgeInsets.only(left: 12, top: 5),
-        child: IconButton(
-          onPressed: () => Get.back(),
-          icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: navy,
-            size: 21,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _illustration() {
-    return Container(
-      height: 175,
-      width: 175,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          colors: [lightPink, lightPurple],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: purple.withOpacity(0.12),
-            blurRadius: 35,
-            spreadRadius: 5,
-          ),
-        ],
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Container(
-            height: 115,
-            width: 82,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(23),
-              border: Border.all(
-                color: purple.withOpacity(0.25),
-                width: 2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: pink.withOpacity(0.12),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: const Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.phone_android_rounded,
-                  size: 42,
-                  color: purple,
-                ),
-                SizedBox(height: 8),
-                Icon(
-                  Icons.verified_rounded,
-                  size: 28,
-                  color: pink,
-                ),
+                    child: const Text('Preview OTP screen'),
+                  ),
               ],
             ),
           ),
-          const Positioned(
-            top: 22,
-            right: 25,
-            child: Icon(
-              Icons.auto_awesome_rounded,
-              color: pink,
-              size: 25,
-            ),
-          ),
-          const Positioned(
-            bottom: 25,
-            left: 23,
-            child: Icon(
-              Icons.favorite_rounded,
-              color: purple,
-              size: 23,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _phoneInput() {
-    return Container(
-      height: 68,
-      padding: const EdgeInsets.symmetric(horizontal: 15),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(
-          color: purple.withOpacity(0.25),
-          width: 1.3,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: purple.withOpacity(0.06),
-            blurRadius: 18,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          const Text(
-            '🇮🇳',
-            style: TextStyle(fontSize: 23),
-          ),
-          const SizedBox(width: 9),
-          const Text(
-            '+91',
-            style: TextStyle(
-              color: navy,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(width: 9),
-          Container(
-            height: 30,
-            width: 1,
-            color: const Color(0xFFE8E3EF),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TextField(
-              controller: controller.phoneController,
-              keyboardType: TextInputType.phone,
-              textInputAction: TextInputAction.done,
-              maxLength: 10,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(10),
-              ],
-              style: const TextStyle(
-                color: navy,
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 1,
-              ),
-              decoration: const InputDecoration(
-                hintText: 'Mobile number',
-                hintStyle: TextStyle(
-                  color: Color(0xFFB2ADBD),
-                  fontSize: 16,
-                  letterSpacing: 0,
-                ),
-                counterText: '',
-                border: InputBorder.none,
-                contentPadding: EdgeInsets.zero,
-              ),
-              onSubmitted: (_) => controller.sendOtp(),
-            ),
-          ),
-        ],
       ),
     );
   }
 
-  Widget _sendOtpButton() {
-    return Obx(
-          () => SizedBox(
-        width: double.infinity,
-        height: 60,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(17),
-            gradient: const LinearGradient(
-              colors: [pink, purple],
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: purple.withOpacity(0.23),
-                blurRadius: 17,
-                offset: const Offset(0, 7),
+  Widget _phoneField() {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(30),
+      borderSide: const BorderSide(color: Color(0xFFDCC2F2)),
+    );
+    return TextField(
+      controller: controller.phoneController,
+      keyboardType: TextInputType.phone,
+      textInputAction: TextInputAction.done,
+      autofillHints: const [AutofillHints.telephoneNumberNational],
+      inputFormatters: [
+        FilteringTextInputFormatter.digitsOnly,
+        LengthLimitingTextInputFormatter(10),
+      ],
+      onSubmitted: (_) => controller.sendOtp(),
+      style: const TextStyle(color: entryInk, fontSize: 16),
+      decoration: InputDecoration(
+        hintText: 'Enter mobile number',
+        hintStyle: const TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: 15,
+        ),
+        filled: true,
+        fillColor: const Color(0xFFFDF5FF),
+        border: border,
+        enabledBorder: border,
+        focusedBorder: border.copyWith(
+          borderSide: const BorderSide(color: entryAccent, width: 1.4),
+        ),
+        prefixIconConstraints: const BoxConstraints(minHeight: 44),
+        prefixIcon: const Padding(
+          padding: EdgeInsets.only(left: 14, right: 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.phone_android_rounded, color: entryAccent, size: 19),
+              SizedBox(width: 9),
+              Text(
+                '+91',
+                style: TextStyle(color: entryInk, fontWeight: FontWeight.w700),
+              ),
+              SizedBox(width: 10),
+              SizedBox(
+                height: 24,
+                child: VerticalDivider(width: 1, color: Color(0xFFCDBCDD)),
               ),
             ],
           ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(17),
-              onTap: controller.isLoading.value
-                  ? null
-                  : controller.sendOtp,
-              child: Center(
-                child: controller.isLoading.value
-                    ? const SizedBox(
-                  height: 23,
-                  width: 23,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 2.5,
-                  ),
-                )
-                    : const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'Continue with OTP',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    SizedBox(width: 10),
-                    Icon(
-                      Icons.arrow_forward_rounded,
-                      color: Colors.white,
-                      size: 22,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
         ),
       ),
-    );
-  }
-
-  Widget _secureNote() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const Icon(
-          Icons.lock_rounded,
-          color: Color(0xFF8D7AAE),
-          size: 16,
-        ),
-        const SizedBox(width: 7),
-        Text(
-          'Your number is safe and secure',
-          style: TextStyle(
-            color: secondary.withOpacity(0.9),
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _footer() {
-    return const Text.rich(
-      TextSpan(
-        style: TextStyle(
-          color: secondary,
-          fontSize: 12,
-          height: 1.7,
-        ),
-        children: [
-          TextSpan(text: 'By continuing, you agree to our\n'),
-          TextSpan(
-            text: 'Terms of Service',
-            style: TextStyle(
-              color: purple,
-              fontWeight: FontWeight.w700,
-              decoration: TextDecoration.underline,
-            ),
-          ),
-          TextSpan(text: ' and '),
-          TextSpan(
-            text: 'Privacy Policy',
-            style: TextStyle(
-              color: pink,
-              fontWeight: FontWeight.w700,
-              decoration: TextDecoration.underline,
-            ),
-          ),
-          TextSpan(text: '.'),
-        ],
-      ),
-      textAlign: TextAlign.center,
     );
   }
 }
