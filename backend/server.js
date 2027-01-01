@@ -1,8 +1,25 @@
 const express = require('express');
 const dotenv = require('dotenv');
 const http = require('http');
+const path = require('path');
 
-dotenv.config();
+// ==========================================
+// LOAD ENVIRONMENT VARIABLES
+// ==========================================
+
+const envResult = dotenv.config({
+  path: path.join(__dirname, '.env'),
+});
+
+if (envResult.error) {
+  console.error('Backend .env file could not be loaded.');
+} else {
+  console.log('Backend environment variables loaded.');
+}
+
+// ==========================================
+// IMPORT SERVICES
+// ==========================================
 
 const pool = require('./db');
 const initializeSocket = require('./socket');
@@ -13,14 +30,33 @@ const server = http.createServer(app);
 const PORT = process.env.PORT || 5000;
 
 // ==========================================
+// CHECK CLOUDINARY CONFIGURATION
+// ==========================================
+
+const cloudinaryReady = Boolean(
+  process.env.CLOUDINARY_CLOUD_NAME &&
+  process.env.CLOUDINARY_API_KEY &&
+  process.env.CLOUDINARY_API_SECRET
+);
+
+console.log(
+  cloudinaryReady
+    ? 'Cloudinary configuration: READY'
+    : 'Cloudinary configuration: MISSING'
+);
+
+// ==========================================
 // MIDDLEWARE
 // ==========================================
 
 app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({
-  extended: true,
-  limit: '10mb',
-}));
+
+app.use(
+  express.urlencoded({
+    extended: true,
+    limit: '10mb',
+  })
+);
 
 // ==========================================
 // EXISTING API ROUTES
@@ -64,6 +100,7 @@ app.get('/api/health', (req, res) => {
     message: 'SYSTEM LIVE backend is healthy',
     status: 'running',
     socket: 'enabled',
+    cloudinary: cloudinaryReady ? 'configured' : 'missing',
   });
 });
 
@@ -171,7 +208,6 @@ app.use((error, req, res, next) => {
 
 const io = initializeSocket(server);
 
-// Allow controllers to access Socket.IO.
 app.set('io', io);
 
 // ==========================================
@@ -191,6 +227,9 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(' Profile API : /api/profile');
   console.log(' Socket.IO   : ENABLED');
   console.log(' PostgreSQL  : CONFIGURED');
+  console.log(
+    ` Cloudinary  : ${cloudinaryReady ? 'READY' : 'MISSING'}`
+  );
   console.log('======================================');
   console.log(' SYSTEM LIVE SERVER STARTED');
   console.log('======================================');
@@ -226,6 +265,10 @@ async function shutdown(signal) {
 
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
+
+// ==========================================
+// EXPORTS
+// ==========================================
 
 module.exports = {
   app,

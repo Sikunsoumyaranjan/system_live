@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:system_live/services/profile_api-service.dart';
 
 class ProfileCreationScreen extends StatefulWidget {
@@ -17,10 +20,15 @@ class _ProfileCreationScreenState
   final _usernameController = TextEditingController();
   final _bioController = TextEditingController();
 
+  final ImagePicker _imagePicker = ImagePicker();
+
+  File? _selectedImage;
   DateTime? _dateOfBirth;
   String? _gender;
+  String? _uploadedImageUrl;
 
   bool _isLoading = false;
+  bool _isUploadingPhoto = false;
 
   final List<String> _genders = [
     'Male',
@@ -37,6 +45,85 @@ class _ProfileCreationScreenState
     super.dispose();
   }
 
+  // SELECT PROFILE PHOTO
+
+  Future<void> _pickProfilePhoto() async {
+    if (_isUploadingPhoto || _isLoading) return;
+
+    try {
+      final XFile? image = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 1200,
+        maxHeight: 1200,
+      );
+
+      if (image == null || !mounted) return;
+
+      final file = File(image.path);
+
+      if (!await file.exists()) {
+        _showMessage('Selected image could not be found');
+        return;
+      }
+
+      final size = await file.length();
+
+      if (size > 5 * 1024 * 1024) {
+        _showMessage('Image size cannot exceed 5 MB');
+        return;
+      }
+
+      setState(() {
+        _selectedImage = file;
+        _uploadedImageUrl = null;
+      });
+
+      await _uploadProfilePhoto();
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(_errorText(error));
+    }
+  }
+
+  // UPLOAD PHOTO TO CLOUDINARY THROUGH BACKEND
+
+  Future<void> _uploadProfilePhoto() async {
+    if (_selectedImage == null || !mounted) return;
+
+    setState(() => _isUploadingPhoto = true);
+
+    try {
+      final result =
+      await ProfileApiService.instance.uploadProfilePhoto(
+        _selectedImage!,
+      );
+
+      final imageUrl = result['profile_image']?.toString();
+
+      if (imageUrl == null || imageUrl.isEmpty) {
+        throw Exception('Profile image URL was not returned');
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _uploadedImageUrl = imageUrl;
+      });
+
+      _showMessage('Profile photo uploaded successfully');
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(_errorText(error));
+    } finally {
+      if (mounted) {
+        setState(() => _isUploadingPhoto = false);
+      }
+    }
+  }
+
+  // SELECT DATE OF BIRTH
+
   Future<void> _selectDate() async {
     final now = DateTime.now();
 
@@ -51,14 +138,16 @@ class _ProfileCreationScreenState
             colorScheme: const ColorScheme.light(
               primary: Color(0xFF9B5DE5),
               surface: Colors.white,
+              onPrimary: Colors.white,
+              onSurface: Color(0xFF29233B),
             ),
           ),
-          child: child!,
+          child: child ?? const SizedBox.shrink(),
         );
       },
     );
 
-    if (selected != null) {
+    if (selected != null && mounted) {
       setState(() => _dateOfBirth = selected);
     }
   }
@@ -71,6 +160,8 @@ class _ProfileCreationScreenState
     return '$year-$month-$day';
   }
 
+  // CREATE PROFILE
+
   Future<void> _createProfile() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -81,6 +172,16 @@ class _ProfileCreationScreenState
 
     if (_gender == null) {
       _showMessage('Please select your gender');
+      return;
+    }
+
+    if (_isUploadingPhoto) {
+      _showMessage('Please wait for photo upload to finish');
+      return;
+    }
+
+    if (_selectedImage != null && _uploadedImageUrl == null) {
+      _showMessage('Please upload your profile photo again');
       return;
     }
 
@@ -99,14 +200,10 @@ class _ProfileCreationScreenState
 
       _showMessage('Profile created successfully!');
 
-      // Return success to the previous onboarding screen.
       Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
-
-      _showMessage(
-        error.toString().replaceFirst('Exception: ', ''),
-      );
+      _showMessage(_errorText(error));
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -114,7 +211,15 @@ class _ProfileCreationScreenState
     }
   }
 
+  String _errorText(Object error) {
+    return error.toString().replaceFirst('Exception: ', '');
+  }
+
+  // MESSAGE
+
   void _showMessage(String message) {
+    if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -123,6 +228,75 @@ class _ProfileCreationScreenState
       ),
     );
   }
+
+  // PROFILE PHOTO
+
+  Widget _buildProfilePhoto() {
+    return Center(
+      child: GestureDetector(
+        onTap: _pickProfilePhoto,
+        child: Stack(
+          alignment: Alignment.bottomRight,
+          children: [
+            Container(
+              height: 112,
+              width: 112,
+              padding: const EdgeInsets.all(4),
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  colors: [
+                    Color(0xFFF5C9E9),
+                    Color(0xFFD9C8FF),
+                  ],
+                ),
+              ),
+              child: CircleAvatar(
+                backgroundColor: const Color(0xFFF2E9FF),
+                backgroundImage: _selectedImage != null
+                    ? FileImage(_selectedImage!)
+                    : null,
+                child: _selectedImage == null
+                    ? const Icon(
+                  Icons.person_outline_rounded,
+                  size: 55,
+                  color: Color(0xFF8950C5),
+                )
+                    : null,
+              ),
+            ),
+            Container(
+              height: 34,
+              width: 34,
+              decoration: BoxDecoration(
+                color: const Color(0xFF9B5DE5),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Colors.white,
+                  width: 2,
+                ),
+              ),
+              child: _isUploadingPhoto
+                  ? const Padding(
+                padding: EdgeInsets.all(8),
+                child: CircularProgressIndicator(
+                  color: Colors.white,
+                  strokeWidth: 2,
+                ),
+              )
+                  : const Icon(
+                Icons.camera_alt_rounded,
+                color: Colors.white,
+                size: 17,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // FORM FIELD
 
   Widget _buildField({
     required String label,
@@ -186,6 +360,8 @@ class _ProfileCreationScreenState
     );
   }
 
+  // BUILD SCREEN
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -210,27 +386,17 @@ class _ProfileCreationScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(
-                  child: Container(
-                    height: 105,
-                    width: 105,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: const LinearGradient(
-                        colors: [
-                          Color(0xFFF5C9E9),
-                          Color(0xFFD9C8FF),
-                        ],
-                      ),
-                      border: Border.all(
-                        color: Colors.white,
-                        width: 4,
-                      ),
-                    ),
-                    child: const Icon(
-                      Icons.person_outline_rounded,
-                      size: 55,
-                      color: Color(0xFF8950C5),
+                _buildProfilePhoto(),
+
+                const SizedBox(height: 10),
+
+                const Center(
+                  child: Text(
+                    'Tap to upload profile photo',
+                    style: TextStyle(
+                      color: Color(0xFF9B5DE5),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -383,7 +549,7 @@ class _ProfileCreationScreenState
                   ),
                   hint: const Text('Select gender'),
                   items: _genders.map((gender) {
-                    return DropdownMenuItem(
+                    return DropdownMenuItem<String>(
                       value: gender,
                       child: Text(gender),
                     );
@@ -420,12 +586,12 @@ class _ProfileCreationScreenState
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: ElevatedButton(
-                      onPressed:
-                      _isLoading ? null : _createProfile,
+                      onPressed: _isLoading || _isUploadingPhoto
+                          ? null
+                          : _createProfile,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.transparent,
-                        disabledBackgroundColor:
-                        Colors.transparent,
+                        disabledBackgroundColor: Colors.transparent,
                         shadowColor: Colors.transparent,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),

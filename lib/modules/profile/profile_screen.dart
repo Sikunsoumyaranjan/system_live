@@ -70,16 +70,81 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   String get fullName {
     final value = profile['full_name']?.toString().trim();
-    return value == null || value.isEmpty ? 'SYSTEM LIVE User' : value;
+    return value == null || value.isEmpty
+        ? 'SYSTEM LIVE User'
+        : value;
   }
 
   String get username {
     final value = profile['username']?.toString().trim();
-    return value == null || value.isEmpty ? '@username' : '@$value';
+    return value == null || value.isEmpty
+        ? '@username'
+        : '@$value';
   }
 
   String get profileImage {
-    return profile['profile_image']?.toString() ?? '';
+    return profile['profile_image']?.toString().trim() ?? '';
+  }
+
+  Widget _profilePhoto() {
+    final imageUrl = profileImage;
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          colors: [pink, purple, Color(0xFFB99AF5)],
+        ),
+      ),
+      child: CircleAvatar(
+        radius: 53,
+        backgroundColor: lightPurple,
+        child: ClipOval(
+          child: imageUrl.isNotEmpty &&
+              (imageUrl.startsWith('https://') ||
+                  imageUrl.startsWith('http://'))
+              ? Image.network(
+            imageUrl,
+            width: 106,
+            height: 106,
+            fit: BoxFit.cover,
+            loadingBuilder: (context, child, progress) {
+              if (progress == null) return child;
+
+              return const Center(
+                child: SizedBox(
+                  height: 25,
+                  width: 25,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: purple,
+                  ),
+                ),
+              );
+            },
+            errorBuilder: (context, error, stackTrace) {
+              return _defaultProfileIcon();
+            },
+          )
+              : _defaultProfileIcon(),
+        ),
+      ),
+    );
+  }
+
+  Widget _defaultProfileIcon() {
+    return Container(
+      width: 106,
+      height: 106,
+      color: lightPurple,
+      alignment: Alignment.center,
+      child: const Icon(
+        Icons.person_rounded,
+        color: purple,
+        size: 58,
+      ),
+    );
   }
 
   @override
@@ -214,29 +279,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Center(
       child: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                colors: [pink, purple, Color(0xFFB99AF5)],
-              ),
-            ),
-            child: CircleAvatar(
-              radius: 53,
-              backgroundColor: lightPurple,
-              backgroundImage: profileImage.startsWith('http')
-                  ? NetworkImage(profileImage)
-                  : null,
-              child: profileImage.isEmpty
-                  ? const Icon(
-                Icons.person_rounded,
-                color: purple,
-                size: 58,
-              )
-                  : null,
-            ),
-          ),
+          _profilePhoto(),
           const SizedBox(height: 14),
           Text(
             fullName,
