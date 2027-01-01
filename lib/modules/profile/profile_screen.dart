@@ -40,7 +40,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     try {
-      final result = await ProfileApiService.instance.getMyProfile();
+      final result =
+      await ProfileApiService.instance.getMyProfile();
 
       if (!mounted) return;
 
@@ -68,8 +69,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  void openSettings() {
+    Get.toNamed(AppRoutes.settings);
+  }
+
   String get fullName {
     final value = profile['full_name']?.toString().trim();
+
     return value == null || value.isEmpty
         ? 'SYSTEM LIVE User'
         : value;
@@ -77,6 +83,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   String get username {
     final value = profile['username']?.toString().trim();
+
     return value == null || value.isEmpty
         ? '@username'
         : '@$value';
@@ -162,10 +169,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
           color: purple,
           onRefresh: loadProfile,
           child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
+            physics:
+            const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(
+              18,
+              18,
+              18,
+              28,
+            ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment:
+              CrossAxisAlignment.start,
               children: [
                 _header(),
                 const SizedBox(height: 25),
@@ -187,7 +201,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: _actionButton(
                         'Share Profile',
                         Icons.share_outlined,
-                            () => _showMessage('Share Profile'),
+                            () => _showMessage(
+                          'Share Profile',
+                        ),
                       ),
                     ),
                   ],
@@ -220,7 +236,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Icons.settings_outlined,
                   'Settings',
                   'Account and app preferences',
-                      () => _showMessage('Settings'),
+                  openSettings,
                 ),
                 _menuTile(
                   Icons.help_outline_rounded,
@@ -232,7 +248,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Icons.info_outline_rounded,
                   'About SYSTEM LIVE',
                   'App information',
-                      () => _showMessage('About SYSTEM LIVE'),
+                      () => _showMessage(
+                    'About SYSTEM LIVE',
+                  ),
                 ),
                 const SizedBox(height: 24),
                 const Center(
@@ -265,7 +283,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         IconButton(
-          onPressed: () => _showMessage('Settings'),
+          onPressed: openSettings,
           icon: const Icon(
             Icons.settings_outlined,
             color: purple,
@@ -479,7 +497,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$message is coming soon.')),
+      SnackBar(
+        content: Text('$message is coming soon.'),
+      ),
     );
   }
 }

@@ -7,6 +7,7 @@ import 'package:system_live/modules/auth/views/login_screen.dart';
 import 'package:system_live/modules/auth/views/otp_screen.dart';
 import 'package:system_live/modules/onboarding/onboarding_screen.dart';
 import 'package:system_live/modules/profile/profile_creation_screen.dart';
+import 'package:system_live/modules/profile/settings_screen.dart';
 import 'package:system_live/modules/splash/splash_screen.dart';
 
 class AppRoutes {
@@ -18,6 +19,8 @@ class AppRoutes {
   static const String otp = '/otp';
   static const String profileCreation = '/profile-creation';
   static const String home = '/home';
+  static const String settings = '/settings';
+
 
   static final List<GetPage> pages = [
     GetPage(
@@ -54,6 +57,11 @@ class AppRoutes {
     GetPage(
       name: home,
       page: () => const MainNavigationScreen(),
+    ),
+
+    GetPage(
+      name: AppRoutes.settings,
+      page: () => const SettingsScreen(),
     ),
   ];
 }
