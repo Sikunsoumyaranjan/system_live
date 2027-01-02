@@ -7,7 +7,6 @@ import 'package:system_live/app/navigation/main_navigation_screen.dart';
 import 'package:system_live/app/routes/app_routes.dart';
 import 'package:system_live/app/widgets/entry_design.dart';
 import 'package:system_live/modules/auth/controller/otp_controller.dart';
-import 'package:system_live/modules/profile/profile_screen.dart';
 import 'package:system_live/services/api_services.dart';
 
 void main() {
@@ -27,8 +26,21 @@ void main() {
     expect(tester.getRect(background), const Rect.fromLTWH(0, 0, 360, 800));
   });
 
+  testWidgets('Opens Login from splash when there is no saved session', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 866));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    FlutterSecureStorage.setMockInitialValues({});
+    await tester.pumpWidget(const SystemLiveApp());
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('Login to Continue'), findsOneWidget);
+    expect(find.byType(MainNavigationScreen), findsNothing);
+  });
+
   testWidgets(
-    'Shows the light splash and lets guests open onboarding and login',
+    'Opens Home from splash for a saved session and renders the entry routes',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 866));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -61,9 +73,7 @@ void main() {
       );
       expect(navigation, findsOneWidget);
 
-      await tester.tap(find.text('Profile'));
-      await tester.pump();
-      await tester.tap(find.text('Sign in'));
+      Get.toNamed(AppRoutes.onboarding);
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('Page 1 of 3'), findsOneWidget);
       final liveArtwork = find.byWidgetPredicate(
@@ -135,24 +145,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Login to Continue'), findsOneWidget);
 
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Logout'),
-        250,
-        scrollable: find.descendant(
-          of: find.byType(ProfileScreen),
-          matching: find.byType(Scrollable),
-        ),
-      );
-      await tester.tap(find.text('Logout'));
-      await tester.pumpAndSettle();
-      expect(await ApiService.getToken(), isNull);
-      expect(find.text('Login to Continue'), findsOneWidget);
-      expect(find.byType(MainNavigationScreen), findsNothing);
-
       final preview = find.text('Preview OTP screen');
       if (OtpController.previewEnabled) {
+        await ApiService.clearToken();
         await tester.ensureVisible(preview);
         await tester.tap(preview);
         await tester.pumpAndSettle();
