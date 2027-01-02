@@ -1,24 +1,27 @@
 const { Pool } = require('pg');
 require('dotenv').config();
 
+if (!process.env.DATABASE_URL) {
+  throw new Error('DATABASE_URL is missing in the .env file');
+}
+
 const pool = new Pool({
-  host: process.env.DB_HOST,
-  port: Number(process.env.DB_PORT || 5432),
-  database: process.env.DB_NAME,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
+  connectionString: process.env.DATABASE_URL,
+  ssl: {
+    rejectUnauthorized: false,
+    sslmode: 'require',
+  },
+  max: 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000,
 });
 
-pool.on('error', (err) => {
-  console.error('Unexpected PostgreSQL error:', err.message);
+pool.on('connect', () => {
+  console.log('Connected to Neon PostgreSQL');
 });
 
-pool.query('SELECT NOW()')
-  .then(() => {
-    console.log('SYSTEM LIVE PostgreSQL connected successfully!');
-  })
-  .catch((err) => {
-    console.error('PostgreSQL connection failed:', err.message);
-  });
+pool.on('error', (error) => {
+  console.error('Unexpected Neon database error:', error.message);
+});
 
 module.exports = pool;

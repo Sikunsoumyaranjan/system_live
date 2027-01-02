@@ -5,10 +5,7 @@ import 'package:http/http.dart' as http;
 
 class ApiService {
   // SERVER CONFIGURATION
-  static const String baseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: 'http://192.168.1.7:5000',
-  );
+  static const String baseUrl = 'https://system-live-api.onrender.com';
 
   static const Duration requestTimeout = Duration(seconds: 20);
 
