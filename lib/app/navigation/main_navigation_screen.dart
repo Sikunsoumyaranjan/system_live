@@ -26,7 +26,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     screens = [
       HomeScreen(onOpenProfile: () => changeTab(3)),
       const ChatScreen(),
-      const WalletScreen(),
+      WalletScreen(onGoLive: _openGoLive),
       const ProfileScreen(),
     ];
   }
