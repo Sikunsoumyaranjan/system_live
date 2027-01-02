@@ -5,15 +5,20 @@ import 'package:image_picker/image_picker.dart';
 import 'package:system_live/services/profile_api-service.dart';
 
 class ProfileCreationScreen extends StatefulWidget {
-  const ProfileCreationScreen({super.key});
+  const ProfileCreationScreen({
+    super.key,
+    this.initialProfile,
+    this.pickPhotoOnOpen = false,
+  });
+
+  final Map<String, dynamic>? initialProfile;
+  final bool pickPhotoOnOpen;
 
   @override
-  State<ProfileCreationScreen> createState() =>
-      _ProfileCreationScreenState();
+  State<ProfileCreationScreen> createState() => _ProfileCreationScreenState();
 }
 
-class _ProfileCreationScreenState
-    extends State<ProfileCreationScreen> {
+class _ProfileCreationScreenState extends State<ProfileCreationScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final _nameController = TextEditingController();
@@ -36,6 +41,31 @@ class _ProfileCreationScreenState
     'Other',
     'Prefer not to say',
   ];
+
+  bool get _editing => widget.initialProfile != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final profile = widget.initialProfile;
+    if (profile != null) {
+      _nameController.text = profile['full_name']?.toString() ?? '';
+      _usernameController.text = (profile['username']?.toString() ?? '')
+          .replaceFirst(RegExp(r'^@'), '');
+      _bioController.text = profile['bio']?.toString() ?? '';
+      _dateOfBirth = DateTime.tryParse(
+        profile['date_of_birth']?.toString() ?? '',
+      );
+      final gender = profile['gender']?.toString();
+      if (_genders.contains(gender)) _gender = gender;
+      _uploadedImageUrl = profile['profile_image']?.toString();
+    }
+    if (widget.pickPhotoOnOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pickProfilePhoto();
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -94,8 +124,7 @@ class _ProfileCreationScreenState
     setState(() => _isUploadingPhoto = true);
 
     try {
-      final result =
-      await ProfileApiService.instance.uploadProfilePhoto(
+      final result = await ProfileApiService.instance.uploadProfilePhoto(
         _selectedImage!,
       );
 
@@ -129,7 +158,7 @@ class _ProfileCreationScreenState
 
     final selected = await showDatePicker(
       context: context,
-      initialDate: DateTime(now.year - 18),
+      initialDate: _dateOfBirth ?? DateTime(now.year - 18),
       firstDate: DateTime(1900),
       lastDate: now,
       builder: (context, child) {
@@ -198,7 +227,11 @@ class _ProfileCreationScreenState
 
       if (!mounted) return;
 
-      _showMessage('Profile created successfully!');
+      _showMessage(
+        _editing
+            ? 'Profile updated successfully!'
+            : 'Profile created successfully!',
+      );
 
       Navigator.pop(context, true);
     } catch (error) {
@@ -232,6 +265,12 @@ class _ProfileCreationScreenState
   // PROFILE PHOTO
 
   Widget _buildProfilePhoto() {
+    const placeholder = Icon(
+      Icons.person_outline_rounded,
+      size: 55,
+      color: Color(0xFF8950C5),
+    );
+    final photo = _uploadedImageUrl ?? '';
     return Center(
       child: GestureDetector(
         onTap: _pickProfilePhoto,
@@ -245,10 +284,7 @@ class _ProfileCreationScreenState
               decoration: const BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: LinearGradient(
-                  colors: [
-                    Color(0xFFF5C9E9),
-                    Color(0xFFD9C8FF),
-                  ],
+                  colors: [Color(0xFFF5C9E9), Color(0xFFD9C8FF)],
                 ),
               ),
               child: CircleAvatar(
@@ -256,13 +292,20 @@ class _ProfileCreationScreenState
                 backgroundImage: _selectedImage != null
                     ? FileImage(_selectedImage!)
                     : null,
-                child: _selectedImage == null
-                    ? const Icon(
-                  Icons.person_outline_rounded,
-                  size: 55,
-                  color: Color(0xFF8950C5),
-                )
-                    : null,
+                child: _selectedImage != null
+                    ? null
+                    : (photo.startsWith('https://') ||
+                          photo.startsWith('http://'))
+                    ? ClipOval(
+                        child: Image.network(
+                          photo,
+                          width: 106,
+                          height: 106,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => placeholder,
+                        ),
+                      )
+                    : placeholder,
               ),
             ),
             Container(
@@ -271,24 +314,21 @@ class _ProfileCreationScreenState
               decoration: BoxDecoration(
                 color: const Color(0xFF9B5DE5),
                 shape: BoxShape.circle,
-                border: Border.all(
-                  color: Colors.white,
-                  width: 2,
-                ),
+                border: Border.all(color: Colors.white, width: 2),
               ),
               child: _isUploadingPhoto
                   ? const Padding(
-                padding: EdgeInsets.all(8),
-                child: CircularProgressIndicator(
-                  color: Colors.white,
-                  strokeWidth: 2,
-                ),
-              )
+                      padding: EdgeInsets.all(8),
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
                   : const Icon(
-                Icons.camera_alt_rounded,
-                color: Colors.white,
-                size: 17,
-              ),
+                      Icons.camera_alt_rounded,
+                      color: Colors.white,
+                      size: 17,
+                    ),
             ),
           ],
         ),
@@ -326,26 +366,17 @@ class _ProfileCreationScreenState
           maxLength: maxLength,
           decoration: InputDecoration(
             hintText: hint,
-            prefixIcon: Icon(
-              icon,
-              color: const Color(0xFF9B5DE5),
-            ),
+            prefixIcon: Icon(icon, color: const Color(0xFF9B5DE5)),
             filled: true,
             fillColor: const Color(0xFFFAF8FF),
-            counterStyle: const TextStyle(
-              color: Color(0xFF91899E),
-            ),
+            counterStyle: const TextStyle(color: Color(0xFF91899E)),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(15),
-              borderSide: const BorderSide(
-                color: Color(0xFFE9E1F5),
-              ),
+              borderSide: const BorderSide(color: Color(0xFFE9E1F5)),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(15),
-              borderSide: const BorderSide(
-                color: Color(0xFFE9E1F5),
-              ),
+              borderSide: const BorderSide(color: Color(0xFFE9E1F5)),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(15),
@@ -370,12 +401,9 @@ class _ProfileCreationScreenState
         backgroundColor: Colors.white,
         elevation: 0,
         foregroundColor: const Color(0xFF29233B),
-        title: const Text(
-          'Create Your Profile',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 19,
-          ),
+        title: Text(
+          _editing ? 'Edit Profile' : 'Create Your Profile',
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 19),
         ),
       ),
       body: SafeArea(
@@ -420,10 +448,7 @@ class _ProfileCreationScreenState
                   child: Text(
                     'Complete your profile to join the SYSTEM LIVE community.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF898196),
-                    ),
+                    style: TextStyle(fontSize: 13, color: Color(0xFF898196)),
                   ),
                 ),
 
@@ -486,9 +511,7 @@ class _ProfileCreationScreenState
                     decoration: BoxDecoration(
                       color: const Color(0xFFFAF8FF),
                       borderRadius: BorderRadius.circular(15),
-                      border: Border.all(
-                        color: const Color(0xFFE9E1F5),
-                      ),
+                      border: Border.all(color: const Color(0xFFE9E1F5)),
                     ),
                     child: Row(
                       children: [
@@ -497,14 +520,16 @@ class _ProfileCreationScreenState
                           color: Color(0xFF9B5DE5),
                         ),
                         const SizedBox(width: 12),
-                        Text(
-                          _dateOfBirth == null
-                              ? 'Select your date of birth'
-                              : '${_dateOfBirth!.day.toString().padLeft(2, '0')}/${_dateOfBirth!.month.toString().padLeft(2, '0')}/${_dateOfBirth!.year}',
-                          style: TextStyle(
-                            color: _dateOfBirth == null
-                                ? const Color(0xFF91899E)
-                                : const Color(0xFF29233B),
+                        Flexible(
+                          child: Text(
+                            _dateOfBirth == null
+                                ? 'Select your date of birth'
+                                : '${_dateOfBirth!.day.toString().padLeft(2, '0')}/${_dateOfBirth!.month.toString().padLeft(2, '0')}/${_dateOfBirth!.year}',
+                            style: TextStyle(
+                              color: _dateOfBirth == null
+                                  ? const Color(0xFF91899E)
+                                  : const Color(0xFF29233B),
+                            ),
                           ),
                         ),
                       ],
@@ -526,7 +551,8 @@ class _ProfileCreationScreenState
                 const SizedBox(height: 9),
 
                 DropdownButtonFormField<String>(
-                  value: _gender,
+                  initialValue: _gender,
+                  isExpanded: true,
                   decoration: InputDecoration(
                     filled: true,
                     fillColor: const Color(0xFFFAF8FF),
@@ -536,22 +562,18 @@ class _ProfileCreationScreenState
                     ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(15),
-                      borderSide: const BorderSide(
-                        color: Color(0xFFE9E1F5),
-                      ),
+                      borderSide: const BorderSide(color: Color(0xFFE9E1F5)),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(15),
-                      borderSide: const BorderSide(
-                        color: Color(0xFFE9E1F5),
-                      ),
+                      borderSide: const BorderSide(color: Color(0xFFE9E1F5)),
                     ),
                   ),
                   hint: const Text('Select gender'),
                   items: _genders.map((gender) {
                     return DropdownMenuItem<String>(
                       value: gender,
-                      child: Text(gender),
+                      child: Text(gender, overflow: TextOverflow.ellipsis),
                     );
                   }).toList(),
                   onChanged: (value) {
@@ -578,10 +600,7 @@ class _ProfileCreationScreenState
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [
-                          Color(0xFFE77BC5),
-                          Color(0xFF9B5DE5),
-                        ],
+                        colors: [Color(0xFFE77BC5), Color(0xFF9B5DE5)],
                       ),
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -599,21 +618,21 @@ class _ProfileCreationScreenState
                       ),
                       child: _isLoading
                           ? const SizedBox(
-                        height: 23,
-                        width: 23,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2,
-                        ),
-                      )
-                          : const Text(
-                        'Create Profile',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
+                              height: 23,
+                              width: 23,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : Text(
+                              _editing ? 'Save Changes' : 'Create Profile',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
                     ),
                   ),
                 ),

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get/get.dart';
 
 import 'package:system_live/app/routes/app_routes.dart';
 import 'package:system_live/modules/profile/notification_settings_screen.dart';
 import 'package:system_live/modules/profile/privacy_settings_screen.dart';
 import 'package:system_live/modules/profile/language_settings_screen.dart';
+import 'package:system_live/modules/profile/profile_logout.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -22,88 +22,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
   static const Color muted = Color(0xFF898493);
   static const Color border = Color(0xFFECE7F0);
 
-  static const FlutterSecureStorage storage =
-  FlutterSecureStorage();
-
   bool isLoggingOut = false;
 
-  Future<void> _logout() async {
+  Future<void> _showLogoutConfirmation() async {
     if (isLoggingOut) return;
-
-    setState(() {
-      isLoggingOut = true;
-    });
-
+    setState(() => isLoggingOut = true);
     try {
-      await storage.delete(key: 'auth_token');
-      await storage.delete(key: 'auth_mode');
-
-      if (!mounted) return;
-
-      Get.offAllNamed(AppRoutes.splash);
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        isLoggingOut = false;
-      });
-
-      Get.snackbar(
-        'Logout Failed',
-        'Unable to clear your login session. Please try again.',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.white,
-        colorText: textColor,
-      );
+      await confirmProfileLogout(context);
+    } finally {
+      if (mounted) setState(() => isLoggingOut = false);
     }
-  }
-
-  void _showLogoutConfirmation() {
-    Get.dialog(
-      AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        title: const Text(
-          'Logout?',
-          style: TextStyle(
-            color: textColor,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        content: const Text(
-          'Are you sure you want to logout from SYSTEM LIVE?',
-          style: TextStyle(
-            color: muted,
-            fontSize: 14,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: const Text(
-              'Cancel',
-              style: TextStyle(color: muted),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              Get.back();
-              _logout();
-            },
-            child: const Text(
-              'Logout',
-              style: TextStyle(
-                color: Color(0xFFE05291),
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],
-      ),
-      barrierDismissible: true,
-    );
   }
 
   void _openNotifications() {

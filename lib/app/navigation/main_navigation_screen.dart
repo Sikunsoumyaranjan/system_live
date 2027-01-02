@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:system_live/app/widgets/entry_design.dart';
 import 'package:system_live/core/constants/app_colors.dart';
 import 'package:system_live/modules/home/home_screen.dart';
 import 'package:system_live/modules/chat/chat_screen.dart';
@@ -27,7 +28,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       HomeScreen(onOpenProfile: () => changeTab(3)),
       ChatScreen(onOpenProfile: () => changeTab(3)),
       WalletScreen(onGoLive: _openGoLive),
-      const ProfileScreen(),
+      ProfileScreen(onOpenWallet: () => changeTab(2), onGoLive: _openGoLive),
     ];
   }
 
@@ -76,7 +77,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           ),
           child: Row(
             children: [
-              Expanded(child: _navItem(Icons.home_rounded, 'Home', 0)),
+              Expanded(child: _navItem(Icons.home_outlined, 'Home', 0)),
               Expanded(
                 child: _navItem(Icons.chat_bubble_outline_rounded, 'Chat', 1),
               ),
@@ -89,7 +90,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 ),
               ),
               Expanded(
-                child: _navItem(Icons.person_outline_rounded, 'Profile', 3),
+                child: _navItem(
+                  Icons.person_outline_rounded,
+                  'Profile',
+                  3,
+                  activeIcon: Icons.person_rounded,
+                ),
               ),
             ],
           ),
@@ -98,7 +104,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 
-  Widget _navItem(IconData icon, String label, int index) {
+  Widget _navItem(
+    IconData icon,
+    String label,
+    int index, {
+    IconData? activeIcon,
+  }) {
     final selected = selectedIndex == index;
 
     return GestureDetector(
@@ -108,9 +119,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
-            icon,
+            selected ? activeIcon ?? icon : icon,
             size: 23,
-            color: selected ? AppColors.pink : AppColors.textSecondary,
+            color: selected ? entryAccent : entryInk,
           ),
           const SizedBox(height: 4),
           Text(
@@ -118,7 +129,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             style: TextStyle(
               fontSize: 10,
               fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-              color: selected ? AppColors.purple : AppColors.textSecondary,
+              color: selected ? entryAccent : entryInk,
             ),
           ),
         ],
@@ -134,11 +145,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            width: 44,
-            height: 44,
+            width: 49,
+            height: 49,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: AppColors.brandGradient,
+              gradient: entryGradient,
               boxShadow: [
                 BoxShadow(
                   color: AppColors.pink.withValues(alpha: 0.25),
@@ -148,7 +159,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               ],
             ),
             child: const Icon(
-              Icons.videocam_rounded,
+              Icons.videocam_outlined,
               color: Colors.white,
               size: 25,
             ),
@@ -157,7 +168,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           const Text(
             'Go Live',
             style: TextStyle(
-              color: AppColors.textSecondary,
+              color: entryInk,
               fontSize: 10,
               fontWeight: FontWeight.w800,
             ),

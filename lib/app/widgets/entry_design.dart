@@ -7,12 +7,26 @@ const entryAccent = Color(0xFF850BE9);
 const entryGradient = LinearGradient(
   colors: [Color(0xFFF20CBB), Color(0xFF7809EE)],
 );
+const _entryBackgroundGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [Color(0xFFFFF4FD), Colors.white, Color(0xFFFFF0FC)],
+  stops: [0, .53, 1],
+);
 
 class EntryScaffold extends StatelessWidget {
-  const EntryScaffold({super.key, required this.child, this.showTopWave = true});
+  const EntryScaffold({
+    super.key,
+    required this.child,
+    this.showTopWave = true,
+    this.showBottomWave = true,
+    this.backgroundGradient = _entryBackgroundGradient,
+  });
 
   final Widget child;
   final bool showTopWave;
+  final bool showBottomWave;
+  final Gradient backgroundGradient;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +36,11 @@ class EntryScaffold extends StatelessWidget {
         backgroundColor: Colors.white,
         body: SizedBox.expand(
           child: CustomPaint(
-            painter: _EntryWaves(showTopWave: showTopWave),
+            painter: _EntryWaves(
+              showTopWave: showTopWave,
+              showBottomWave: showBottomWave,
+              backgroundGradient: backgroundGradient,
+            ),
             child: SafeArea(child: child),
           ),
         ),
@@ -32,32 +50,34 @@ class EntryScaffold extends StatelessWidget {
 }
 
 class _EntryWaves extends CustomPainter {
-  const _EntryWaves({required this.showTopWave});
+  const _EntryWaves({
+    required this.showTopWave,
+    required this.showBottomWave,
+    required this.backgroundGradient,
+  });
 
   final bool showTopWave;
+  final bool showBottomWave;
+  final Gradient backgroundGradient;
 
   @override
   void paint(Canvas canvas, Size size) {
     final bounds = Offset.zero & size;
     canvas.drawRect(
       bounds,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFFF4FD), Colors.white, Color(0xFFFFF0FC)],
-          stops: [0, .53, 1],
-        ).createShader(bounds),
+      Paint()..shader = backgroundGradient.createShader(bounds),
     );
 
     canvas.save();
     canvas.clipRect(bounds);
     canvas.scale(size.width, size.height);
     if (showTopWave) _corner(canvas);
-    canvas.translate(1, 1);
-    canvas.rotate(3.141592653589793);
-    canvas.scale(1.27, showTopWave ? .74 : .57);
-    _corner(canvas);
+    if (showBottomWave) {
+      canvas.translate(1, 1);
+      canvas.rotate(3.141592653589793);
+      canvas.scale(1.27, showTopWave ? .74 : .57);
+      _corner(canvas);
+    }
     canvas.restore();
   }
 
@@ -109,7 +129,9 @@ class _EntryWaves extends CustomPainter {
 
   @override
   bool shouldRepaint(_EntryWaves oldDelegate) =>
-      showTopWave != oldDelegate.showTopWave;
+      showTopWave != oldDelegate.showTopWave ||
+      showBottomWave != oldDelegate.showBottomWave ||
+      backgroundGradient != oldDelegate.backgroundGradient;
 }
 
 class EntryBrand extends StatelessWidget {
