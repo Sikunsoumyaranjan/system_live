@@ -1,402 +1,350 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:system_live/core/constants/app_colors.dart';
+import 'package:system_live/app/widgets/entry_design.dart';
+import 'package:system_live/modules/chat/chat_avatar.dart';
+import 'package:system_live/modules/chat/chat_samples.dart';
+import 'package:system_live/modules/go_live/live_viewer_screen.dart';
 import 'package:system_live/services/api_services.dart';
 import 'package:system_live/services/chat_api_service.dart';
 import 'package:system_live/services/chat_socket_service.dart';
 
-class ConversationScreen extends StatefulWidget {
-  final int conversationId;
-  final String name;
-  final bool isGroup;
+const _incoming = Color(0xFFF0E0FB);
+const _secondaryInk = Color(0xFF685A77);
 
+class ConversationScreen extends StatefulWidget {
   const ConversationScreen({
     super.key,
     required this.conversationId,
     required this.name,
+    this.imageUrl,
     this.isGroup = false,
+    this.sample,
   });
 
+  final int conversationId;
+  final String name;
+  final String? imageUrl;
+  final bool isGroup;
+  final ChatSample? sample;
+
   @override
-  State<ConversationScreen> createState() =>
-      _ConversationScreenState();
+  State<ConversationScreen> createState() => _ConversationScreenState();
 }
 
 class _ConversationScreenState extends State<ConversationScreen> {
-  final TextEditingController messageController =
-  TextEditingController();
-
-  final ScrollController scrollController =
-  ScrollController();
-
-  final ChatSocketService socketService =
-      ChatSocketService.instance;
-
-  StreamSubscription<Map<String, dynamic>>? messageSubscription;
-  StreamSubscription<String>? connectionSubscription;
-
-  List<Map<String, dynamic>> messages = [];
-
-  String currentUserId = '';
-  String socketStatus = 'connecting';
-
-  bool isLoading = true;
-  bool isSending = false;
-  bool hasError = false;
+  final _draft = TextEditingController();
+  final _scroll = ScrollController();
+  final _socket = ChatSocketService.instance;
+  final _messages = <String, Map<String, dynamic>>{};
+  StreamSubscription<Map<String, dynamic>>? _messageSubscription;
+  StreamSubscription<String>? _connectionSubscription;
+  String? _userId;
+  String? _error;
+  bool _loading = true;
+  bool _refreshing = false;
+  bool _sending = false;
+  bool _joinedBefore = false;
+  int _roomJoinVersion = 0;
 
   @override
   void initState() {
     super.initState();
-    _initializeChat();
-  }
-
-  // ==========================================
-  // INITIALIZE CHAT
-  // ==========================================
-
-  Future<void> _initializeChat() async {
-    currentUserId =
-        await ApiService.getCurrentUserId() ?? '';
-
-    if (!mounted) return;
-
-    // Listen for incoming messages.
-    messageSubscription = socketService.messages.listen(
-      _handleIncomingMessage,
-    );
-
-    connectionSubscription =
-        socketService.connectionStatus.listen((status) {
-          if (!mounted) return;
-
-          setState(() {
-            socketStatus = status;
-          });
-        });
-
-    // Load existing message history.
-    await _loadMessages();
-
-    if (!mounted) return;
-
-    // Connect and join conversation room.
-    try {
-      final joined = await socketService.joinConversation(
-        widget.conversationId,
-      );
-
-      if (!mounted) return;
-
-      setState(() {
-        socketStatus = joined ? 'connected' : 'error';
-      });
-    } catch (error) {
-      debugPrint('Socket join error: $error');
-
-      if (mounted) {
-        setState(() {
-          socketStatus = 'error';
-        });
+    if (widget.sample case final sample?) {
+      _userId = ChatSample.viewerId;
+      for (final message in sample.history(DateTime.now())) {
+        _messages[message['id'].toString()] = message;
       }
-    }
-  }
-
-  // ==========================================
-  // LOAD MESSAGE HISTORY
-  // ==========================================
-
-  Future<void> _loadMessages() async {
-    if (mounted) {
-      setState(() {
-        isLoading = true;
-        hasError = false;
-      });
-    }
-
-    try {
-      final result = await ChatApiService.getMessages(
-        conversationId: widget.conversationId,
-        limit: 50,
-      );
-
-      if (!mounted) return;
-
-      setState(() {
-        messages = result;
-        isLoading = false;
-        hasError = false;
-      });
-
-      await ChatApiService.markAsRead(
-        conversationId: widget.conversationId,
-      );
-
-      _scrollToBottom();
-    } catch (error) {
-      debugPrint('Message loading error: $error');
-
-      if (!mounted) return;
-
-      setState(() {
-        isLoading = false;
-        hasError = true;
-      });
-    }
-  }
-
-  // ==========================================
-  // HANDLE INCOMING SOCKET MESSAGE
-  // ==========================================
-
-  void _handleIncomingMessage(
-      Map<String, dynamic> message,
-      ) {
-    if (!mounted) return;
-
-    final conversationId =
-    int.tryParse(
-      message['conversation_id']?.toString() ?? '',
-    );
-
-    if (conversationId != widget.conversationId) {
+      _loading = false;
       return;
     }
-
-    final messageId = message['id']?.toString();
-
-    // Prevent duplicate messages.
-    final alreadyExists = messages.any(
-          (item) => item['id']?.toString() == messageId,
-    );
-
-    if (alreadyExists) return;
-
-    setState(() {
-      messages.add(message);
-    });
-
-    final senderId = message['sender_id']?.toString();
-
-    // Mark messages from other participants as read.
-    if (senderId != currentUserId) {
-      ChatApiService.markAsRead(
-        conversationId: widget.conversationId,
-      ).catchError((error) {
-        debugPrint('Mark as read error: $error');
-        return false;
-      });
-    }
-
-    _scrollToBottom();
+    _initialize();
   }
 
-  // ==========================================
-  // SEND MESSAGE
-  // ==========================================
-
-  Future<void> _sendMessage() async {
-    final text = messageController.text.trim();
-
-    if (text.isEmpty || isSending) return;
-
-    setState(() {
-      isSending = true;
+  Future<void> _initialize() async {
+    _userId = await ApiService.getCurrentUserId();
+    if (!mounted) return;
+    _messageSubscription = _socket.messages.listen(_receive);
+    _connectionSubscription = _socket.connectionStatus.listen((status) {
+      if (status == 'connected') {
+        unawaited(_joinRoom());
+      } else {
+        _roomJoinVersion++;
+      }
     });
+    unawaited(_connectSocket());
+    await _loadMessages();
+  }
 
+  Future<void> _connectSocket() async {
     try {
-      final response = await ChatApiService.sendMessage(
+      await _socket.connect();
+      if (mounted && _socket.isConnected) await _joinRoom();
+    } catch (error) {
+      debugPrint('Chat connection: $error');
+    }
+  }
+
+  Future<void> _joinRoom() async {
+    final version = ++_roomJoinVersion;
+    try {
+      final joined = await _socket.joinConversation(widget.conversationId);
+      if (!mounted || !joined || version != _roomJoinVersion) return;
+      if (_joinedBefore) await _loadMessages();
+      _joinedBefore = true;
+    } catch (error) {
+      debugPrint('Chat room connection: $error');
+    }
+  }
+
+  Future<void> _loadMessages() async {
+    if (_refreshing || widget.sample != null) return;
+    _refreshing = true;
+    try {
+      final history = await ChatApiService.getMessages(
+        conversationId: widget.conversationId,
+      );
+      if (!mounted) return;
+      setState(() {
+        for (final message in history) {
+          final id = message['id']?.toString();
+          if (id != null) _messages[id] = message;
+        }
+        _loading = false;
+        _error = null;
+      });
+      unawaited(_markRead());
+    } catch (error) {
+      if (mounted)
+        setState(() {
+          _loading = false;
+          _error = error.toString().replaceFirst('Exception: ', '');
+        });
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  Future<void> _markRead() async {
+    try {
+      await ChatApiService.markAsRead(conversationId: widget.conversationId);
+    } catch (error) {
+      debugPrint('Could not mark chat as read: $error');
+    }
+  }
+
+  void _receive(Map<String, dynamic> message) {
+    if (!mounted ||
+        message['conversation_id'].toString() != '${widget.conversationId}')
+      return;
+    final id = message['id']?.toString();
+    if (id == null || _messages.containsKey(id)) return;
+
+    setState(() => _messages[id] = message);
+    if (message['sender_id'].toString() != _userId) unawaited(_markRead());
+  }
+
+  Future<void> _send() async {
+    final text = _draft.text.trim();
+    if (_sending || text.isEmpty) return;
+    if (widget.sample != null) {
+      final id = _messages.length + 1;
+      setState(
+        () => _messages['$id'] = {
+          'id': id,
+          'sender_id': ChatSample.viewerId,
+          'message_text': text,
+          'created_at': DateTime.now().toIso8601String(),
+        },
+      );
+      _draft.clear();
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+      return;
+    }
+    setState(() => _sending = true);
+    try {
+      final message = await ChatApiService.sendMessage(
         conversationId: widget.conversationId,
         messageText: text,
       );
-
-      messageController.clear();
-
-      // Add the returned message immediately if the
-      // socket event has not already added it.
-      final sentMessage = response;
-
-      if (sentMessage.isNotEmpty) {
-        final messageId = sentMessage['id']?.toString();
-
-        final alreadyExists = messages.any(
-              (item) => item['id']?.toString() == messageId,
-        );
-
-        if (!alreadyExists && mounted) {
-          setState(() {
-            messages.add(sentMessage);
-          });
-        }
-      }
-
-      _scrollToBottom();
-    } catch (error) {
       if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Unable to send message: $error'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      final id = message['id']?.toString();
+      if (id != null) setState(() => _messages[id] = message);
+      if (_draft.text.trim() == text) _draft.clear();
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+    } catch (error) {
+      _notice(error.toString().replaceFirst('Exception: ', ''));
     } finally {
-      if (mounted) {
-        setState(() {
-          isSending = false;
-        });
-      }
+      if (mounted) setState(() => _sending = false);
     }
   }
 
-  // ==========================================
-  // MESSAGE OWNER
-  // ==========================================
-
-  bool _isMyMessage(
-      Map<String, dynamic> message,
-      ) {
-    final senderId =
-    message['sender_id']?.toString();
-
-    if (currentUserId.isEmpty || senderId == null) {
-      return false;
-    }
-
-    return senderId == currentUserId;
-  }
-
-  // ==========================================
-  // MESSAGE TEXT
-  // ==========================================
-
-  String _messageText(
-      Map<String, dynamic> message,
-      ) {
-    return message['message_text']?.toString() ?? '';
-  }
-
-  // ==========================================
-  // MESSAGE TIME
-  // ==========================================
-
-  String _messageTime(
-      Map<String, dynamic> message,
-      ) {
-    final value = message['created_at'];
-
-    if (value == null) return '';
-
-    try {
-      final date =
-      DateTime.parse(value.toString()).toLocal();
-
-      final hour = date.hour % 12 == 0
-          ? 12
-          : date.hour % 12;
-
-      final minute =
-      date.minute.toString().padLeft(2, '0');
-
-      final period = date.hour >= 12 ? 'PM' : 'AM';
-
-      return '$hour:$minute $period';
-    } catch (_) {
-      return '';
-    }
-  }
-
-  // ==========================================
-  // SCROLL TO BOTTOM
-  // ==========================================
-
-  void _scrollToBottom() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !scrollController.hasClients) {
-        return;
-      }
-
-      scrollController.animateTo(
-        scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOut,
+  Future<void> _pickEmoji() async {
+    final emoji = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          child: Wrap(
+            children: [
+              for (final value in const [
+                '😊',
+                '❤️',
+                '👍',
+                '😍',
+                '👋',
+                '🎉',
+                '🔥',
+                '💜',
+                '😂',
+                '🙌',
+              ])
+                TextButton(
+                  onPressed: () => Navigator.pop(context, value),
+                  child: Text(value, style: const TextStyle(fontSize: 24)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || emoji == null) return;
+    final value = _draft.value;
+    final start = value.selection.isValid
+        ? value.selection.start
+        : value.text.length;
+    final end = value.selection.isValid
+        ? value.selection.end
+        : value.text.length;
+    final text = value.text.replaceRange(start, end, emoji);
+    if (text.length <= 5000) {
+      _draft.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: start + emoji.length),
       );
-    });
+    }
   }
 
-  // ==========================================
-  // DISPOSE
-  // ==========================================
+  void _notice(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
 
   @override
   void dispose() {
-    socketService.leaveConversation(widget.conversationId);
-
-    messageSubscription?.cancel();
-    connectionSubscription?.cancel();
-
-    messageController.dispose();
-    scrollController.dispose();
-
+    _messageSubscription?.cancel();
+    _connectionSubscription?.cancel();
+    if (widget.sample == null) {
+      _socket.leaveConversation(widget.conversationId);
+      _socket.disconnect();
+    }
+    _draft.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  // ==========================================
-  // BUILD
-  // ==========================================
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: _buildAppBar(),
-      body: Column(
+    return EntryScaffold(
+      showTopWave: false,
+      child: Column(
         children: [
-          _buildChatInfo(),
-          Expanded(
-            child: _buildMessages(),
-          ),
-          _buildMessageInput(),
+          _header(),
+          if (widget.sample == ChatSample.pooja) _sampleLiveBanner(),
+          Expanded(child: _history()),
+          _composer(),
         ],
       ),
     );
   }
 
-  // ==========================================
-  // APP BAR
-  // ==========================================
+  Widget _sampleLiveBanner() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 3, 12, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8E8FC),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          ChatAvatar(
+            name: widget.name,
+            assetPath: widget.sample?.avatarAsset,
+            size: 36,
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${widget.name} is Live Now',
+                  style: const TextStyle(
+                    color: entryInk,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                  ),
+                ),
+                const Text(
+                  'Sample stream',
+                  style: TextStyle(color: _secondaryInk, fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.white,
+              backgroundColor: entryAccent,
+              padding: const EdgeInsets.symmetric(horizontal: 9),
+              textStyle: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => LiveViewerScreen(
+                  roomName: null,
+                  hostName: widget.name,
+                  title: 'Sample live',
+                  cover: widget.sample!.avatarAsset,
+                  audioOnly: false,
+                ),
+              ),
+            ),
+            child: const Text('Watch Live'),
+          ),
+        ],
+      ),
+    );
+  }
 
-  PreferredSizeWidget _buildAppBar() {
-    return AppBar(
-      backgroundColor: AppColors.background,
-      elevation: 0,
-      automaticallyImplyLeading: false,
-      titleSpacing: 4,
-      title: Row(
+  Widget _header() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 5, 3, 7),
+      child: Row(
         children: [
           IconButton(
-            onPressed: () => Navigator.pop(context),
+            tooltip: 'Back to Chat',
+            onPressed: () => Navigator.maybePop(context),
             icon: const Icon(
               Icons.arrow_back_ios_new_rounded,
-              color: AppColors.textPrimary,
+              color: entryInk,
               size: 20,
             ),
           ),
-          CircleAvatar(
-            radius: 21,
-            backgroundColor:
-            AppColors.purple.withOpacity(0.12),
-            child: Text(
-              widget.name.isNotEmpty
-                  ? widget.name[0].toUpperCase()
-                  : '?',
-              style: const TextStyle(
-                color: AppColors.purple,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+          ChatAvatar(
+            name: widget.name,
+            imageUrl: widget.imageUrl,
+            assetPath: widget.sample?.avatarAsset,
+            size: 49,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -406,314 +354,268 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
+                    color: entryInk,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
-                const SizedBox(height: 3),
                 Text(
-                  widget.isGroup
+                  widget.sample != null
+                      ? 'Sample conversation'
+                      : widget.isGroup
                       ? 'Group conversation'
-                      : 'Chat',
-                  style: const TextStyle(
-                    color: AppColors.muted,
-                    fontSize: 11,
-                  ),
+                      : 'Direct message',
+                  style: const TextStyle(color: _secondaryInk, fontSize: 12),
                 ),
               ],
             ),
           ),
-        ],
-      ),
-      actions: [
-        IconButton(
-          onPressed: _showCallMessage,
-          icon: const Icon(
-            Icons.call_outlined,
-            color: AppColors.purple,
+          IconButton(
+            tooltip: 'Video call',
+            onPressed: () => _notice('Video calls are unavailable.'),
+            icon: const Icon(Icons.videocam_outlined, color: entryInk),
           ),
-        ),
-        IconButton(
-          onPressed: _showVideoMessage,
-          icon: const Icon(
-            Icons.videocam_outlined,
-            color: AppColors.purple,
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ==========================================
-  // CHAT STATUS
-  // ==========================================
-
-  Widget _buildChatInfo() {
-    final connected = socketStatus == 'connected';
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      color: AppColors.surface,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(
-              color: connected
-                  ? Colors.green
-                  : Colors.orange,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 7),
-          Text(
-            connected
-                ? 'Real-time connection active'
-                : 'Connecting to chat...',
-            style: const TextStyle(
-              color: AppColors.muted,
-              fontSize: 10,
-            ),
+          PopupMenuButton<String>(
+            tooltip: 'Conversation options',
+            iconColor: entryInk,
+            onSelected: (_) => _loadMessages(),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'refresh', child: Text('Refresh messages')),
+            ],
           ),
         ],
       ),
     );
   }
 
-  // ==========================================
-  // MESSAGE LIST
-  // ==========================================
-
-  Widget _buildMessages() {
-    if (isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(
-          color: AppColors.purple,
+  Widget _history() {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator(color: entryAccent));
+    }
+    if (_messages.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _error ?? 'Say hello!',
+                style: const TextStyle(color: _secondaryInk),
+                textAlign: TextAlign.center,
+              ),
+              if (_error != null)
+                TextButton(
+                  onPressed: _loadMessages,
+                  child: const Text('Try again'),
+                ),
+            ],
+          ),
         ),
       );
     }
 
-    if (hasError) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Unable to load messages',
-              style: TextStyle(
-                color: AppColors.textPrimary,
+    final items = _messages.values.toList()
+      ..sort(
+        (a, b) => (int.tryParse(a['id'].toString()) ?? 0).compareTo(
+          int.tryParse(b['id'].toString()) ?? 0,
+        ),
+      );
+    final entries = <Widget>[];
+    DateTime? previous;
+    for (final message in items) {
+      final date = DateTime.tryParse(message['created_at'].toString())
+          ?.toLocal();
+      if (date != null && !DateUtils.isSameDay(date, previous)) {
+        final now = DateTime.now();
+        final label = DateUtils.isSameDay(date, now)
+            ? 'Today'
+            : MaterialLocalizations.of(context).formatMediumDate(date);
+        entries.add(
+          Center(
+            child: Container(
+              margin: const EdgeInsets.only(top: 6, bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 5),
+              decoration: BoxDecoration(
+                color: _incoming,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: entryInk,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-            const SizedBox(height: 10),
-            ElevatedButton(
-              onPressed: _loadMessages,
-              child: const Text('Try again'),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (messages.isEmpty) {
-      return const Center(
-        child: Text(
-          'Say hello! Start your conversation.',
-          style: TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 13,
           ),
-        ),
-      );
+        );
+      }
+      previous = date ?? previous;
+      entries.add(_bubble(message, date));
     }
 
     return RefreshIndicator(
-      color: AppColors.purple,
+      color: entryAccent,
       onRefresh: _loadMessages,
-      child: ListView.builder(
-        controller: scrollController,
-        padding: const EdgeInsets.fromLTRB(
-          14,
-          18,
-          14,
-          18,
-        ),
-        itemCount: messages.length,
-        itemBuilder: (context, index) {
-          return _buildMessageBubble(
-            messages[index],
-          );
-        },
+      child: ListView(
+        controller: _scroll,
+        reverse: true,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        children: entries.reversed.toList(),
       ),
     );
   }
 
-  // ==========================================
-  // MESSAGE BUBBLE
-  // ==========================================
-
-  Widget _buildMessageBubble(
-      Map<String, dynamic> message,
-      ) {
-    final isMe = _isMyMessage(message);
-
-    return Align(
-      alignment: isMe
-          ? Alignment.centerRight
-          : Alignment.centerLeft,
-      child: Container(
-        constraints: BoxConstraints(
-          maxWidth:
-          MediaQuery.of(context).size.width * 0.76,
-        ),
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 10,
-        ),
-        decoration: BoxDecoration(
-          color: isMe
-              ? AppColors.purple.withOpacity(0.12)
-              : AppColors.surface,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(isMe ? 16 : 4),
-            bottomRight: Radius.circular(isMe ? 4 : 16),
-          ),
-          border: Border.all(
-            color: isMe
-                ? AppColors.purple.withOpacity(0.15)
-                : AppColors.border,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              _messageText(message),
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 14,
-                height: 1.4,
-              ),
+  Widget _bubble(Map<String, dynamic> message, DateTime? date) {
+    final mine = _userId != null && message['sender_id'].toString() == _userId;
+    final time = date == null
+        ? ''
+        : MaterialLocalizations.of(context)
+              .formatTimeOfDay(TimeOfDay.fromDateTime(date));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 11),
+      child: Row(
+        mainAxisAlignment: mine
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!mine) ...[
+            ChatAvatar(
+              name: message['sender_name']?.toString() ?? widget.name,
+              imageUrl: message['sender_image']?.toString() ?? widget.imageUrl,
+              assetPath: widget.sample?.avatarAsset,
+              size: 36,
             ),
-            const SizedBox(height: 5),
-            Text(
-              _messageTime(message),
-              style: const TextStyle(
-                color: AppColors.muted,
-                fontSize: 10,
-              ),
-            ),
+            const SizedBox(width: 7),
           ],
-        ),
-      ),
-    );
-  }
-
-  // ==========================================
-  // MESSAGE INPUT
-  // ==========================================
-
-  Widget _buildMessageInput() {
-    return SafeArea(
-      top: false,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(
-          12,
-          10,
-          12,
-          10,
-        ),
-        decoration: BoxDecoration(
-          color: AppColors.background,
-          border: Border(
-            top: BorderSide(
-              color: AppColors.border,
-            ),
-          ),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: messageController,
-                minLines: 1,
-                maxLines: 5,
-                textCapitalization:
-                TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  hintText: 'Type a message...',
-                  hintStyle: const TextStyle(
-                    color: AppColors.muted,
-                    fontSize: 13,
-                  ),
-                  filled: true,
-                  fillColor: AppColors.surface,
-                  contentPadding:
-                  const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius:
-                    BorderRadius.circular(25),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-                onSubmitted: (_) => _sendMessage(),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: AppColors.purple,
-                shape: BoxShape.circle,
+                color: mine ? null : _incoming,
+                gradient: mine ? entryGradient : null,
+                borderRadius: BorderRadius.circular(19),
               ),
-              child: IconButton(
-                onPressed:
-                isSending ? null : _sendMessage,
-                icon: isSending
-                    ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
+              child: Column(
+                crossAxisAlignment: mine
+                    ? CrossAxisAlignment.end
+                    : CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    message['message_text']?.toString() ?? '',
+                    style: TextStyle(
+                      color: mine ? Colors.white : entryInk,
+                      fontSize: 14,
+                      height: 1.3,
+                    ),
                   ),
-                )
-                    : const Icon(
-                  Icons.send_rounded,
-                  color: Colors.white,
-                  size: 20,
+                  if (time.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text(
+                        time,
+                        style: TextStyle(
+                          color: mine ? Colors.white : _secondaryInk,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          SizedBox(width: mine ? 0 : 20),
+        ],
+      ),
+    );
+  }
+
+  Widget _composer() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+      child: Row(
+        children: [
+          _accentButton(
+            'Send a gift',
+            Icons.card_giftcard_rounded,
+            () => _notice('Gifts in direct messages are unavailable.'),
+          ),
+          const SizedBox(width: 5),
+          Expanded(
+            child: TextField(
+              controller: _draft,
+              maxLength: 5000,
+              maxLines: 3,
+              minLines: 1,
+              textInputAction: TextInputAction.send,
+              textCapitalization: TextCapitalization.sentences,
+              onSubmitted: (_) => _send(),
+              style: const TextStyle(color: entryInk, fontSize: 14),
+              decoration: InputDecoration(
+                hintText: 'Type a message…',
+                counterText: '',
+                filled: true,
+                fillColor: _incoming,
+                isDense: true,
+                contentPadding: const EdgeInsets.fromLTRB(11, 9, 2, 9),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(26),
+                  borderSide: BorderSide.none,
+                ),
+                suffixIconConstraints: const BoxConstraints(
+                  minWidth: 36,
+                  minHeight: 40,
+                ),
+                suffixIcon: IconButton(
+                  onPressed: _pickEmoji,
+                  tooltip: 'Pick an emoji',
+                  icon: const Icon(
+                    Icons.sentiment_satisfied_alt_outlined,
+                    color: entryInk,
+                    size: 21,
+                  ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+          IconButton(
+            tooltip: 'Attach a photo',
+            onPressed: () => _notice('Photo messages are unavailable.'),
+            icon: const Icon(Icons.image_outlined, color: entryInk),
+          ),
+          ValueListenableBuilder(
+            valueListenable: _draft,
+            builder: (_, draft, _) => _accentButton(
+              'Send message',
+              Icons.send_rounded,
+              _sending || draft.text.trim().isEmpty ? null : _send,
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  void _showCallMessage() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Voice calling integration is coming next.',
+  Widget _accentButton(String label, IconData icon, VoidCallback? action) {
+    return Material(
+      color: const Color(0xFFDFC2EE),
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: BoxDecoration(
+          gradient: action == null ? null : entryGradient,
+          shape: BoxShape.circle,
         ),
-      ),
-    );
-  }
-
-  void _showVideoMessage() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Video calling integration is coming next.',
+        child: IconButton(
+          tooltip: label,
+          onPressed: action,
+          color: Colors.white,
+          disabledColor: Colors.white,
+          icon: Icon(icon, size: 20),
         ),
       ),
     );

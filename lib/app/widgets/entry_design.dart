@@ -9,9 +9,10 @@ const entryGradient = LinearGradient(
 );
 
 class EntryScaffold extends StatelessWidget {
-  const EntryScaffold({super.key, required this.child});
+  const EntryScaffold({super.key, required this.child, this.showTopWave = true});
 
   final Widget child;
+  final bool showTopWave;
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +22,7 @@ class EntryScaffold extends StatelessWidget {
         backgroundColor: Colors.white,
         body: SizedBox.expand(
           child: CustomPaint(
-            painter: const _EntryWaves(),
+            painter: _EntryWaves(showTopWave: showTopWave),
             child: SafeArea(child: child),
           ),
         ),
@@ -31,7 +32,9 @@ class EntryScaffold extends StatelessWidget {
 }
 
 class _EntryWaves extends CustomPainter {
-  const _EntryWaves();
+  const _EntryWaves({required this.showTopWave});
+
+  final bool showTopWave;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -50,10 +53,10 @@ class _EntryWaves extends CustomPainter {
     canvas.save();
     canvas.clipRect(bounds);
     canvas.scale(size.width, size.height);
-    _corner(canvas);
+    if (showTopWave) _corner(canvas);
     canvas.translate(1, 1);
     canvas.rotate(3.141592653589793);
-    canvas.scale(1.27, .74);
+    canvas.scale(1.27, showTopWave ? .74 : .57);
     _corner(canvas);
     canvas.restore();
   }
@@ -105,7 +108,8 @@ class _EntryWaves extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_EntryWaves oldDelegate) => false;
+  bool shouldRepaint(_EntryWaves oldDelegate) =>
+      showTopWave != oldDelegate.showTopWave;
 }
 
 class EntryBrand extends StatelessWidget {
