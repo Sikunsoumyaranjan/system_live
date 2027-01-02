@@ -3,7 +3,7 @@ import 'package:system_live/app/widgets/entry_design.dart';
 import 'package:system_live/modules/chat/chat_avatar.dart';
 import 'package:system_live/modules/chat/chat_samples.dart';
 import 'package:system_live/modules/chat/conversation_screen.dart';
-import 'package:system_live/modules/profile/notification_settings_screen.dart';
+import 'package:system_live/modules/notifications/notifications_screen.dart';
 import 'package:system_live/services/api_services.dart';
 import 'package:system_live/services/chat_api_service.dart';
 
@@ -13,9 +13,10 @@ const _secondaryInk = Color(0xFF665B76);
 enum _ChatTab { messages, online, requests }
 
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key, this.onOpenProfile});
+  const ChatScreen({super.key, this.onOpenProfile, this.onOpenNotifications});
 
   final VoidCallback? onOpenProfile;
+  final VoidCallback? onOpenNotifications;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -287,13 +288,11 @@ class _ChatScreenState extends State<ChatScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  tooltip: 'Notification settings',
+                  tooltip: 'Notifications',
                   color: entryInk,
-                  onPressed: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute(
-                      builder: (_) => const NotificationSettingsScreen(),
-                    ),
-                  ),
+                  onPressed:
+                      widget.onOpenNotifications ??
+                      () => NotificationsScreen.open(context),
                   icon: const Icon(Icons.notifications_none_rounded),
                 ),
                 IconButton(

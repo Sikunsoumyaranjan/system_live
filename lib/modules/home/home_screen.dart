@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:system_live/modules/notifications/notifications_screen.dart';
 import 'package:system_live/modules/go_live/live_viewer_screen.dart';
 import 'package:system_live/services/livekit_service.dart';
 import 'package:system_live/services/api_services.dart';
@@ -11,9 +12,11 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.onOpenProfile,
+    this.onOpenNotifications,
   });
 
   final VoidCallback onOpenProfile;
+  final VoidCallback? onOpenNotifications;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -506,9 +509,9 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         _headerButton(Icons.search_rounded, _openSearch),
         const SizedBox(width: 8),
-        _headerButton(
-          Icons.notifications_none_rounded,
-          _openNotifications,
+        Tooltip(
+          message: 'Notifications',
+          child: _headerButton(Icons.notifications_none_rounded, _openNotifications),
         ),
         const SizedBox(width: 8),
         GestureDetector(
@@ -554,27 +557,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openNotifications() {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: Colors.white,
-      builder: (context) => const SafeArea(
-        child: ListTile(
-          leading: Icon(
-            Icons.notifications_none_rounded,
-            color: AppColors.purple,
-          ),
-          title: Text(
-            'Notifications',
-            style: TextStyle(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          subtitle: Text('No notifications yet'),
-        ),
-      ),
-    );
+    final open = widget.onOpenNotifications;
+    if (open != null) {
+      open();
+    } else {
+      NotificationsScreen.open(context);
+    }
   }
 
   // FILTER BAR

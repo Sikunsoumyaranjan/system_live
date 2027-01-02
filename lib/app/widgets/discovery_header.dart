@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:system_live/modules/notifications/notifications_screen.dart';
 import 'package:system_live/modules/wallet/wallet_screen.dart';
 
 class DiscoveryHeader extends StatelessWidget {
@@ -77,7 +78,7 @@ class DiscoveryHeader extends StatelessWidget {
         ),
         IconButton(
           tooltip: 'Notifications',
-          onPressed: () => _openNotifications(context),
+          onPressed: () => NotificationsScreen.open(context),
           icon: const Icon(Icons.notifications_none_rounded),
           color: Colors.white,
         ),
@@ -106,20 +107,6 @@ class DiscoveryHeader extends StatelessWidget {
       backgroundColor: _background,
       builder: (context) =>
           const FractionallySizedBox(heightFactor: .9, child: WalletScreen()),
-    );
-  }
-
-  void _openNotifications(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: _surface,
-      builder: (context) => const SafeArea(
-        child: ListTile(
-          title: Text('Notifications'),
-          subtitle: Text('No notifications yet'),
-        ),
-      ),
     );
   }
 }

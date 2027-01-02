@@ -3,7 +3,7 @@ import 'package:get/get.dart';
 import 'package:system_live/app/routes/app_routes.dart';
 import 'package:system_live/app/widgets/entry_design.dart';
 import 'package:system_live/modules/go_live/go_live_screen.dart';
-import 'package:system_live/modules/profile/notification_settings_screen.dart';
+import 'package:system_live/modules/notifications/notifications_screen.dart';
 
 const _ink = Color(0xFF17122C);
 const _muted = Color(0xFF6E607B);
@@ -38,9 +38,10 @@ typedef _Transaction = ({
 });
 
 class WalletScreen extends StatefulWidget {
-  const WalletScreen({super.key, this.onGoLive});
+  const WalletScreen({super.key, this.onGoLive, this.onOpenNotifications});
 
   final VoidCallback? onGoLive;
+  final VoidCallback? onOpenNotifications;
   static const String previewBalance = '12,450';
 
   @override
@@ -217,12 +218,10 @@ class _WalletScreenState extends State<WalletScreen> {
               children: [
                 IconButton(
                   style: buttonStyle,
-                  tooltip: 'Notification settings',
-                  onPressed: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute(
-                      builder: (_) => const NotificationSettingsScreen(),
-                    ),
-                  ),
+                  tooltip: 'Notifications',
+                  onPressed:
+                      widget.onOpenNotifications ??
+                      () => NotificationsScreen.open(context),
                   icon: const Icon(
                     Icons.notifications_none_rounded,
                     color: _ink,
